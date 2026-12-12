@@ -82,6 +82,19 @@ describe('durable document storage', () => {
     expect(await fs.readFile(path.resolve(path.dirname(destination), decodeURIComponent(url)), 'utf8')).toBe('fake-image');
     expect(await fs.readFile(original, 'utf8')).toBe('fake-image'); expect(content).toContain('https://example.com/photo.png');
   });
+  it('relocates only real image destinations, never labels, metadata or code samples', async () => {
+    const root = await directory();
+    const source = path.join(root, 'Article.md');
+    const destination = path.join(root, 'other', 'New note.md');
+    await fs.writeFile(path.join(root, 'photo.png'), 'pixel');
+    const literal = ['---', 'example: "![a](absent.png)"', '---', '', '`![x](absent.png)`', '', '~~~md', '![example](absent.png)', '~~~', ''].join('\r\n');
+    const body = '![photo.png](photo.png "photo.png")\r\n\r\n[photo.png]: <photo.png>\r\n\r\n<img alt="photo.png" src="photo.png">';
+    const moved = await relocateImages(literal + body, source, destination, fs.realpath);
+    const target = moved.match(/!\[photo\.png\]\(([^ ]+) /)?.[1];
+    expect(target).toMatch(/^New%20note\.md\.assets\/[\da-f]+\.png$/);
+    expect(moved).toBe(literal + `![photo.png](${target} "photo.png")\r\n\r\n[photo.png]: <${target}>\r\n\r\n<img alt="photo.png" src="${target}">`);
+    expect(await relocateImages(body, path.join(root, 'Guide.txt'), destination, fs.realpath)).toBe(body);
+  });
   it('detects same-mtime external content changes using a hash', async () => {
     const root = await directory(); const file = path.join(root, 'doc.md'); await fs.writeFile(file, 'external');
     const stats = await fs.stat(file); const hash = createHash('sha256').update('old local base').digest('hex');

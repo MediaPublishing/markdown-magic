@@ -20,6 +20,7 @@ import { locales, normalizeLocale, ONBOARDING_STEPS, translate, type Locale, typ
 import type { DocumentEditor } from './document-editor';
 import { createDocumentEditor } from './document-editor';
 import { isMarkdownDocument, shouldUseSourceEditor } from './editor-content';
+import { resolveDocumentImageUrl } from './local-media';
 import brandMarkUrl from '../../design/brand/markdown-magic-mark.png?url';
 import folderIcon from 'lucide-static/icons/folder-open.svg?raw';
 import searchIcon from 'lucide-static/icons/search.svg?raw';
@@ -3297,12 +3298,25 @@ function renderPagePreview(): void {
 
   let pageContent = createPage();
   Array.from(source.children).forEach((node) => {
+    if (pageContent.closest('.oversized')) pageContent = createPage();
     const clone = node.cloneNode(true);
     pageContent.append(clone);
-    if (pageContent.scrollHeight <= pageContent.clientHeight + 1 || pageContent.childElementCount === 1) return;
-    pageContent.removeChild(clone);
-    pageContent = createPage();
-    pageContent.append(clone);
+    if (pageContent.scrollHeight > pageContent.clientHeight + 1 && pageContent.childElementCount > 1) {
+      pageContent.removeChild(clone);
+      pageContent = createPage();
+      pageContent.append(clone);
+    }
+    // A table, code block or paragraph may be taller than a whole sheet.
+    const content = pageContent;
+    const fit = () => {
+      if (content.scrollHeight > content.clientHeight + 1) content.closest('.page-preview-sheet')?.classList.add('oversized');
+    };
+    fit();
+    if (clone instanceof Element) {
+      for (const image of [clone, ...clone.querySelectorAll('img')]) {
+        if (image instanceof HTMLImageElement && !image.complete) image.addEventListener('load', fit, { once: true });
+      }
+    }
   });
 }
 
@@ -3564,7 +3578,13 @@ async function printDocument(pdf: boolean): Promise<void> {
   const tab = state.tabs.find((item) => item.id === state.activeTabId);
   if (!tab || !activeEditor) return;
   const html = activeEditor.getHTML?.() ?? `<pre>${escapeHtml(activeEditor.getMarkdown())}</pre>`;
-  const result = await window.markdownMagic.printDocument(html, tab.title, pdf);
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  for (const image of template.content.querySelectorAll('img[src]')) {
+    const url = resolveDocumentImageUrl(image.getAttribute('src')!, tab.path);
+    if (url) image.setAttribute('src', url);
+  }
+  const result = await window.markdownMagic.printDocument(template.innerHTML, tab.title, pdf);
   if (!result.ok) setStatus(result.error ?? t('exportFailed'), true);
 }
 

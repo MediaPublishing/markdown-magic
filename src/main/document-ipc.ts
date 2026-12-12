@@ -2,7 +2,6 @@ import { ConversationStore } from './conversation-store';
 import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { RecoverySnapshot, SaveDocumentRequest } from '../shared/types';
 import { nativeText } from './native-language';
 import { writeFileAtomically } from './files';
@@ -11,7 +10,7 @@ import { DraftStore } from './draft-store';
 import { HistoryStore } from './history-store';
 import { WorkspaceStore } from './workspace-store';
 import { documentQueue, withDocumentLocks } from './serial-queue';
-import { IMAGE_EXTENSIONS, relocateImages, storeImage } from './document-assets';
+import { IMAGE_EXTENSIONS, embedPrintImages, relocateImages, storeImage } from './document-assets';
 
 type Services = {
   window(): BrowserWindow | null;
@@ -132,15 +131,7 @@ export function registerDocumentIpc(s: Services): { recovery: RecoveryStore; dra
     printWindow.webContents.on('will-navigate', (event) => event.preventDefault());
     try {
       // Embed only explicitly trusted local image bytes. Printing has no network or script access.
-      for (const match of [...html.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)]) {
-        const source = match[1]!;
-        if (!source.startsWith('file:')) continue;
-        const safe = await s.requireExisting(fileURLToPath(source));
-        const extension = path.extname(safe).toLowerCase();
-        if (!IMAGE_EXTENSIONS.has(extension) || (await fs.stat(safe)).size > 25_000_000) throw new Error('Das Druckbild ist ungültig.');
-        const mime = extension === '.jpg' || extension === '.jpeg' ? 'image/jpeg' : `image/${extension.slice(1)}`;
-        html = html.replace(source, `data:${mime};base64,${(await fs.readFile(safe)).toString('base64')}`);
-      }
+      html = await embedPrintImages(html, s.requireExisting);
       const page = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>body{font:12pt -apple-system,sans-serif;line-height:1.6;max-width:75ch;margin:36px auto}img{max-width:100%}pre{white-space:pre-wrap}table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:6px}</style></head><body>${html}</body></html>`;
       await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
       if (destination) {
