@@ -20,7 +20,7 @@ import { locales, normalizeLocale, ONBOARDING_STEPS, translate, type Locale, typ
 import type { DocumentEditor } from './document-editor';
 import { createDocumentEditor } from './document-editor';
 import { isMarkdownDocument, shouldUseSourceEditor } from './editor-content';
-import { resolveDocumentImageUrl } from './local-media';
+import { markdownPreview, presentationHtml } from './markdown-preview';
 import brandMarkUrl from '../../design/brand/markdown-magic-mark.png?url';
 import folderIcon from 'lucide-static/icons/folder-open.svg?raw';
 import searchIcon from 'lucide-static/icons/search.svg?raw';
@@ -158,6 +158,8 @@ let fileIndexGeneration = 0;
 const expandedDirectories = new Set<string>(readStoredPaths('markdown-magic:expanded-directories'));
 const selectedFiles = new Set<string>();
 let documentViewMode: 'flow' | 'pages' = 'flow';
+// Opening a protected source preview must not change the user's default view.
+let temporaryPreview = false;
 let pageColumns = 1;
 let documentZoomPercent = 100;
 let locale: Locale = normalizeLocale(window.localStorage.getItem('markdown-magic:locale'));
@@ -363,7 +365,7 @@ export async function startWorkspace(root: HTMLElement): Promise<void> {
         </form>
       </aside>
 
-      <div class="document-footer"><span class="word-count"></span><span class="preview-label hidden">${t('previewOnly')}</span></div>
+      <div class="document-footer"><span class="word-count"></span><span class="preview-label hidden"><span data-preview-label>${t('previewOnly')}</span><button type="button" data-view-mode="flow">${t('backToEditor')} <kbd>Esc</kbd></button></span></div>
       <div class="statusbar" role="status" aria-live="polite"><span class="status-message"></span></div>
     </main>
   `;
@@ -807,6 +809,7 @@ function cleanupWorkspace(): void {
   statusDismissTimer = undefined;
   fileSearchTimer = undefined;
   pagePreviewFrame = undefined;
+  temporaryPreview = false;
   autosaveTimer = undefined;
   menuDismiss?.();
   menuDismiss = undefined;
@@ -882,6 +885,13 @@ function bindEvents(root: HTMLElement): void {
     }, listenerOptions);
   });
   bindSidebarResizer(root, listenerOptions);
+  if (elements && typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(() => {
+      if (documentViewMode === 'pages') schedulePagePreview();
+    });
+    observer.observe(elements.editorHost);
+    listenerOptions.signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  }
   elements?.editorHost.addEventListener('dragover', (event) => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); }, listenerOptions);
   elements?.editorHost.addEventListener('drop', (event) => {
     const images = [...(event.dataTransfer?.files ?? [])].filter((file) => file.type.startsWith('image/'));
@@ -902,6 +912,19 @@ function bindEvents(root: HTMLElement): void {
     }
     const target = eventElement(event);
     if (!target) return;
+    const footnote = target.closest<HTMLAnchorElement>('.page-preview-grid a[href^="#"]');
+    if (footnote) {
+      event.preventDefault();
+      const targetId = footnote.getAttribute('href')!.slice(1);
+      if (!targetId) return;
+      const destination = footnote.closest('.page-preview-grid')?.querySelector<HTMLElement>('#' + CSS.escape(targetId));
+      if (destination) {
+        destination.tabIndex = -1;
+        destination.focus({ preventScroll: true });
+        destination.scrollIntoView({ block: 'center' });
+      }
+      return;
+    }
     const collapseTarget = target.closest<HTMLElement>('[data-toggle-collapse]');
     if (collapseTarget?.dataset.groupId) {
       void toggleGroup(collapseTarget.dataset.groupId);
@@ -1049,6 +1072,13 @@ function bindEvents(root: HTMLElement): void {
     }
   }, listenerOptions);
   window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented && documentViewMode === 'pages'
+      && !document.querySelector('[role="dialog"], [role="menu"], .find-bar, #command-palette-backdrop')
+      && !eventElement(event)?.closest('input, textarea, [contenteditable="true"]')) {
+      event.preventDefault();
+      setDocumentViewMode('flow');
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'w') {
       event.preventDefault();
       if (event.shiftKey) {
@@ -1840,6 +1870,7 @@ function detachActiveSession(): void {
 async function loadActiveTab(): Promise<void> {
   const generation = ++loadGeneration;
   const activeTab = state.tabs.find((tab) => tab.id === state.activeTabId);
+  if (temporaryPreview) { temporaryPreview = false; documentViewMode = 'flow'; applyDocumentView(false); }
   detachActiveSession();
   elements?.editorToolbarSlot.replaceChildren();
   elements?.editorHost.replaceChildren();
@@ -3189,11 +3220,11 @@ function updateHeader(): void {
   if (modeButton) {
     const editor = session?.editor;
     modeButton.hidden = !tab || !editor || !isMarkdownDocument(tab.path);
-    const nextLabel = editor?.isSource ? t('showFormatted') : t('showSource');
+    const action = editorModeAction(editor, tab?.path);
+    const nextLabel = t(action);
     modeButton.textContent = nextLabel;
     modeButton.setAttribute('aria-label', nextLabel);
-    modeButton.disabled = Boolean(tab && editor?.isSource && shouldUseSourceEditor(editor.getMarkdown(), tab.path));
-    modeButton.title = modeButton.disabled ? t('formattedUnavailable') : nextLabel;
+    modeButton.title = action === 'previewMarkdown' ? t('previewHelp') : nextLabel;
   }
   const label = tab ? tab.missing ? t('missingLocalCopy') : conflictedPaths.has(tab.path) ? t('externalConflict') : session?.saving ? t('saving') : tab.dirty ? t('unsaved') : tab.draft ? t('savedDraft') : t('savedFile') : '';
   const statusLabel = boundRoot?.querySelector('.document-save-state');
@@ -3219,10 +3250,21 @@ function updateHeader(): void {
   elements.historyButton.disabled = !tab;
 }
 
+function editorModeAction(editor?: DocumentEditor | null, path?: string): TranslationKey {
+  if (documentViewMode === 'pages') return 'backToEditor';
+  if (!editor?.isSource) return 'showSource';
+  return shouldUseSourceEditor(editor.getMarkdown(), path) ? 'previewMarkdown' : 'showFormatted';
+}
+
 async function toggleActiveEditorMode(): Promise<void> {
   const tab = state.tabs.find((item) => item.id === state.activeTabId);
   const session = tab ? sessions.get(tab.id) : undefined;
   if (!tab || !session?.editor || !isMarkdownDocument(tab.path)) return;
+  if (documentViewMode === 'pages') { setDocumentViewMode('flow'); return; }
+  if (editorModeAction(session.editor, tab.path) === 'previewMarkdown') {
+    setDocumentViewMode('pages', true);
+    return;
+  }
   const nextMode = session.editor.isSource ? 'visual' : 'source';
   if (!await session.editor.setMode?.(nextMode)) {
     setStatus(t('formattedUnavailable'), true);
@@ -3272,7 +3314,13 @@ function renderPagePreview(): void {
   let source = elements.editorHost.querySelector<HTMLElement>('.document-editor .ProseMirror');
   if (!source && activeEditor?.isSource) {
     source = document.createElement('div');
-    const pre = document.createElement('pre'); pre.textContent = activeEditor.getMarkdown(); source.append(pre);
+    if (activeEditorPath && isMarkdownDocument(activeEditorPath)) {
+      source.innerHTML = presentationHtml(markdownPreview(activeEditor.getMarkdown(), locale), activeEditorPath);
+    } else {
+      const pre = document.createElement('pre');
+      pre.textContent = activeEditor.getMarkdown();
+      source.append(pre);
+    }
   }
   if (!source) return;
 
@@ -3328,10 +3376,14 @@ function schedulePagePreview(): void {
   });
 }
 
-function setDocumentViewMode(mode: 'flow' | 'pages'): void {
+function setDocumentViewMode(mode: 'flow' | 'pages', temporary = false): void {
+  const returning = documentViewMode === 'pages' && mode === 'flow';
   documentViewMode = mode;
-  window.localStorage.setItem('markdown-magic:view-mode', mode);
+  temporaryPreview = temporary;
+  if (!temporary) window.localStorage.setItem('markdown-magic:view-mode', mode);
+  if (mode === 'pages') boundRoot?.querySelector('.find-bar')?.remove();
   applyDocumentView();
+  if (returning) activeEditor?.focus?.();
 }
 
 function setPageColumns(columns: number): void {
@@ -3495,7 +3547,7 @@ function showDocumentMenu(): void {
       ['favorite-document', pinnedNavigationPaths.has(tab.path) ? 'unpinItem' : 'pinItem'],
       ['reveal', 'revealDocument'], ['copy-file-path', 'copyFilePath'],
     ],
-    [...(isMarkdownDocument(tab.path) ? [['toggle-editor-mode', activeEditor?.isSource ? 'showFormatted' : 'showSource'] as MenuAction] : []), ['history', 'history'], ['reload', 'reload'], ['outline', 'outline']],
+    [...(isMarkdownDocument(tab.path) ? [['toggle-editor-mode', editorModeAction(activeEditor, tab.path)] as MenuAction] : []), ['history', 'history'], ['reload', 'reload'], ['outline', 'outline']],
     [['copy-markdown', 'copyMarkdown'], ['copy-formatted', 'copyFormatted'], ['export-pdf', 'exportPDF'], ['print', 'printDocument']],
   ];
   menu.innerHTML = groups.filter((group) => group.length).map((group) => group.map(([action, label, shortcut]) => `<button type="button" role="menuitem" data-document-action="${action}">${t(label)}${shortcut ? `<small>${shortcut}</small>` : ''}</button>`).join('')).join('<hr role="separator">');
@@ -3518,6 +3570,7 @@ function showDocumentMenu(): void {
 }
 
 function showFind(): void {
+  if (documentViewMode === 'pages') setDocumentViewMode('flow');
   if (!activeEditor || !elements) return;
   let bar = boundRoot?.querySelector<HTMLElement>('.find-bar');
   if (!bar) {
@@ -3561,6 +3614,7 @@ function showOutline(): void {
 }
 
 async function insertImage(sourcePath?: string): Promise<void> {
+  if (documentViewMode === 'pages') setDocumentViewMode('flow');
   const tab = state.tabs.find((item) => item.id === state.activeTabId);
   if (!tab) return;
   const session = sessions.get(tab.id);
@@ -3576,15 +3630,11 @@ async function insertImageFile(file: File): Promise<void> {
 
 async function printDocument(pdf: boolean): Promise<void> {
   const tab = state.tabs.find((item) => item.id === state.activeTabId);
-  if (!tab || !activeEditor) return;
-  const html = activeEditor.getHTML?.() ?? `<pre>${escapeHtml(activeEditor.getMarkdown())}</pre>`;
-  const template = document.createElement('template');
-  template.innerHTML = html;
-  for (const image of template.content.querySelectorAll('img[src]')) {
-    const url = resolveDocumentImageUrl(image.getAttribute('src')!, tab.path);
-    if (url) image.setAttribute('src', url);
-  }
-  const result = await window.markdownMagic.printDocument(template.innerHTML, tab.title, pdf);
+  if (!tab || !activeEditor || activeEditorPath !== tab.path) return;
+  const html = documentViewMode === 'pages' && activeEditor.isSource && isMarkdownDocument(tab.path)
+    ? markdownPreview(activeEditor.getMarkdown(), locale)
+    : activeEditor.getHTML?.() ?? `<pre>${escapeHtml(activeEditor.getMarkdown())}</pre>`;
+  const result = await window.markdownMagic.printDocument(presentationHtml(html, tab.path), tab.title, pdf);
   if (!result.ok) setStatus(result.error ?? t('exportFailed'), true);
 }
 
@@ -3628,7 +3678,9 @@ async function performAction(action: string): Promise<void> {
   }
   if (action === 'toggle-editor-mode') await toggleActiveEditorMode();
   if (action === 'copy-formatted' && activeEditor) {
-    const html = activeEditor.getHTML?.() ?? `<pre>${escapeHtml(activeEditor.getMarkdown())}</pre>`;
+    const html = activeEditor.isSource && activeEditorPath && isMarkdownDocument(activeEditorPath)
+      ? markdownPreview(activeEditor.getMarkdown(), locale)
+      : activeEditor.getHTML?.() ?? `<pre>${escapeHtml(activeEditor.getMarkdown())}</pre>`;
     await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([activeEditor.getMarkdown()], { type: 'text/plain' }) })]);
     setStatus(t('copied'));
   }
@@ -4051,6 +4103,11 @@ function localizeStaticChrome(): void {
   if (readyStatus && !statusError) readyStatus.textContent = t('ready');
   const tabStrip = root.querySelector<HTMLElement>('.tab-strip');
   if (tabStrip) { tabStrip.setAttribute('aria-label', t('openFiles')); }
+  const back = root.querySelector<HTMLButtonElement>('.preview-label button');
+  if (back) back.innerHTML = `${t('backToEditor')} <kbd>Esc</kbd>`;
+  const label = root.querySelector('[data-preview-label]');
+  if (label) label.textContent = t('previewOnly');
+  if (documentViewMode === 'pages') schedulePagePreview();
   const viewGroup = root.querySelector<HTMLElement>('.view-controls');
   if (viewGroup) {
     viewGroup.setAttribute('aria-label', t('pageView'));

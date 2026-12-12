@@ -24,6 +24,10 @@ Wenn eine Datei außerhalb der App geändert wurde und du sie mit eigenen ungesp
 
 Markiere einen Absatz und klicke auf das **Chatbot-Symbol** in der Auswahl-Werkzeugleiste, alternativ **⇧⌘K**. Der Chat zeigt genau diese Stelle als Kontext. **Nur notieren** speichert einen lokalen Kommentar. **Senden** bespricht die Auswahl; **Übernehmen** ersetzt nur diese Passage. Gespräche und offene Vorschläge bleiben beim Schließen und nach einem Neustart erhalten. Erledigte Kommentare lassen sich wieder öffnen. Notizen liegen im lokalen App-Datenordner; Dokumentkopien übernehmen sie nicht automatisch. Unter **Einstellungen → Verbindungen verwalten** verbindest oder trennst du Claude und ChatGPT für diese App.
 
+## Markdown mit Fußnoten lesen
+
+Bei Markdown mit Fußnoten findest du im Quelltext oben die **Vorschau**. Dort siehst du den Text mit Tabellen und Fußnoten. Über den Dokumenttitel kannst du diese Ansicht als PDF exportieren. **Esc** bringt dich zur markierten Stelle im Quelltext zurück. Eingebettetes HTML bleibt als Text sichtbar.
+
 ## Im Alltag
 
 - Zuletzt, Entwürfe, Favoriten und Orte zum Wiederfinden
@@ -89,6 +93,10 @@ If a file changed outside the app and you close it with unsaved edits, you can e
 Open **Versions** from the document title. Name a milestone such as “Before shortening” and compare later changes.
 
 Select a paragraph and click the **chatbot icon** in its selection toolbar, or press **⇧⌘K**. The chat shows that exact passage as context. **Keep as note** stores a local comment. **Send** discusses the selection; **Apply** replaces only that passage. Conversations and pending suggestions survive closing and restarting. Resolved comments can be reopened. Notes stay in local app data; document copies do not inherit them automatically. Use **Settings → Manage connections** to connect or disconnect Claude and ChatGPT for this app.
+
+## Reading Markdown with footnotes
+
+If a Markdown file opens in source mode and offers **Preview**, click it to read the formatted text with tables and footnotes. Open the document title menu to export this view as a PDF. Press **Esc** to return to your selection in the source. Embedded HTML appears as text.
 
 ## Everyday tools
 

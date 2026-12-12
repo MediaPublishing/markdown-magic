@@ -706,6 +706,14 @@ body[data-theme="dark"] .library-button.active .lucide { color: var(--accent); }
 .source-editor-input:focus-visible { border-color: var(--accent); outline: 2px solid color-mix(in oklch, var(--accent) 35%, transparent); outline-offset: 2px; }
 
 /* Keep the document typography consistent with the surrounding Mac workspace. */
+.preview-label { display: inline-flex; align-items: center; gap: 12px; }
+.preview-label button { background: transparent; border: 0; color: var(--link); font: inherit; font-weight: 600; cursor: pointer; }
+.preview-label button:hover { text-decoration: underline; }
+.preview-label kbd { font: inherit; color: var(--muted); margin-left: 4px; }
+.page-preview-content .footnotes { border-top: 1px solid var(--line); font-size: .9em; }
+.page-preview-content .footnotes h2 { font-size: 1em !important; }
+.page-preview-content td, .page-preview-content th { padding: 5px 8px; border: 1px solid var(--line); }
+.page-preview-content table { border-collapse: collapse; }
 .preview-label.hidden, .editor-toolbar-slot:empty { display: none; }
 .tab:not(.missing) .color-dot.neutral { display: none; }
 .document-editor .milkdown {
