@@ -76,3 +76,9 @@ References: [Apple Developer ID certificates](https://developer.apple.com/help/a
 4. Activate the prepared site/README, add final release notes and QA evidence, commit/push only owned paths. The unrelated package.json/package-lock.json Vite edits retain their original hashes and must stay excluded.
 5. Publish the existing release draft with the final DMG/checksum and verified final source target. Download and compare its bytes, then deploy only `site/` to the existing Cloudflare Pages project using `/opt/homebrew/bin/wrangler`. Read back German/English, download links, favicon and release wording.
 6. Normally quit the installed app, preserving unsaved work; back up and verify its current profile in the prepared backup directory. Move the old bundle to Trash, install the stapled signed app, verify version/signature/ticket/app.asar and preserved document data, then reopen it through the supported native UI. Do not terminate user editing forcibly.
+
+## 0.4.4 distribution checks, 2026-12-15
+
+The 0.4.3 submission above is historical. The Apple silicon 0.4.4 build uses the committed dependency lock and a separate signed DMG submission. Developer ID signing with hardened runtime and timestamp passed. Apple accepted submission `938bdcfa-8567-4978-b9d8-0fe1505683da`. Both the app and disk image passed stapler validation and strict code signature checks. Gatekeeper identified both as Notarized Developer ID, including the app mounted from the final disk image.
+
+Final DMG SHA-256 after stapling is `2e4ac1fa0e271ab3bb70b63440c896d2d3bdf9614f6e5e960ecedd64f85f86c5`. See [0.4.4 notes](RELEASE-0.4.4.md) for the manual update path. Keep [0.4.3](https://github.com/MediaPublishing/markdown-magic/releases/tag/v0.4.3) available for rollback.

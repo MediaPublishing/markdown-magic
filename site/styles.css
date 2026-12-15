@@ -57,12 +57,7 @@ h2 { font-size:clamp(32px,3.4vw,47px); line-height:1.15; letter-spacing:-.035em;
 .review-steps p { font-size:14px; margin-top:8px; color:var(--muted); }
 .versions-feature { padding-block:110px; }
 .files-section { padding-block:82px; background:var(--surface); }
-.files-layout { display:grid; grid-template-columns:1fr 1fr; gap:100px; }
-.files-layout > div > p:not(.eyebrow) { margin-top:24px; max-width:52ch; color:var(--muted); }
-.file-details { margin:0; }
-.file-details > div { display:grid; grid-template-columns:130px 1fr; gap:20px; border-top:1px solid var(--line); padding:20px 0; }
-.file-details dt { font-size:14px; font-weight:650; }
-.file-details dd { margin:0; font-size:14px; color:var(--muted); }
+.files-section .files-layout { padding-block:0; }
 .faq { display:grid; grid-template-columns:.7fr 1.3fr; gap:100px; padding-block:100px; }
 .faq-list details { border-top:1px solid var(--line); padding:19px 0; }
 .faq-list summary { font-weight:550; font-size:16px; cursor:pointer; padding-right:10px; }
@@ -87,7 +82,7 @@ a:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline
   .hero { padding-top:60px; }
   .feature { gap:35px; padding-block:72px; grid-template-columns:1fr 1fr; }
   .section-heading { gap:0 36px; }
-  .files-layout,.faq,.download-layout { gap:48px; }
+  .faq,.download-layout { gap:48px; }
   .workflow-strip a { align-items:flex-start; }
 }
 @media(max-width:760px) {
@@ -101,7 +96,7 @@ a:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline
   .hero-actions { gap:20px; flex-wrap:wrap; margin-top:24px; }
   .hero-shot { margin-top:32px; border-radius:6px; }
   .workflow-strip { grid-template-columns:1fr; gap:15px; margin-top:28px; padding-bottom:28px; }
-  .feature,.files-layout,.faq,.download-layout { grid-template-columns:1fr; gap:30px; }
+  .feature,.faq,.download-layout { grid-template-columns:1fr; gap:30px; }
   .feature,.faq { padding-block:58px; }
   h2 { font-size:34px; }
   .feature-copy > p:not(.eyebrow) { margin-top:18px; }
@@ -110,7 +105,6 @@ a:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline
   .section-heading { grid-template-columns:1fr; gap:0; }
   .section-heading > p:not(.eyebrow) { margin-top:20px; }
   .review-steps { grid-template-columns:1fr; gap:22px; margin-top:26px; }
-  .file-details > div { grid-template-columns:110px 1fr; gap:16px; }
   .installation { border:0; border-top:1px solid var(--line); padding:28px 0 0; }
   footer { flex-wrap:wrap; gap:18px; padding-block:26px; }
   footer p { order:3; width:100%; }
