@@ -314,6 +314,29 @@ body.is-pointer-dragging { cursor: grabbing; user-select: none; }
 .quick-commands button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .assistant-body { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 2px 3px 8px 0; }
 .assistant-notice { margin: 0 0 9px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.assistant-provider-controls { flex:0 0 auto; }
+.assistant-manage { margin-top:8px; padding:2px 0; border:0; background:none; color:var(--link); font:inherit; font-size:11px; cursor:pointer; }
+.settings-connections { margin:10px 0; padding:12px 0; border-block:1px solid var(--line); }
+.settings-connections h3 { margin:0 0 6px; font-size:14px; }
+.settings-connections p { margin:0 0 10px; font-size:12px; line-height:1.5; color:var(--muted); }
+.settings-connection { display:block !important; margin-block:12px; }
+.settings-connection > div:first-child { display:flex; justify-content:space-between; gap:12px; margin-bottom:6px; }
+.settings-connection span { font-size:12px; color:var(--muted); }
+.settings-connection .settings-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.live-selection blockquote { max-height:90px; overflow:auto; }
+.milkdown-toolbar [data-toolbar-item="discuss-selection"] { color:var(--link); }
+.milkdown-toolbar [data-toolbar-item="discuss-selection"] svg,
+.milkdown-toolbar [data-toolbar-item="discuss-selection"] svg * { fill:none !important; }
+.milkdown-toolbar [data-toolbar-item="discuss-selection"] svg { display:block; width:18px; height:18px; stroke:var(--link) !important; }
+.assistant-provider { margin:0 0 14px; padding-bottom:12px; border-bottom:1px solid var(--line); background:var(--panel); font-size:12px; }
+.assistant-provider-row, .assistant-connection { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.assistant-provider-row label { font-weight:600; }
+.assistant-provider select { width:160px; max-width:65%; padding:5px 8px; color:var(--ink); background:var(--white); border:1px solid var(--line); border-radius:6px; font:inherit; }
+.assistant-connection { margin-top:7px; color:var(--muted); font-size:11px; }
+.assistant-provider .compact-action { width:auto; flex-shrink:0; }
+.assistant-connection button { font-size:11px; }
+.assistant-setup p { margin:8px 0; line-height:1.45; }
+.assistant-setup small { display:block; margin-top:8px; color:var(--muted); font-size:11px; line-height:1.45; }
 .assistant-message { margin: 10px 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .chat-message { display: grid; gap: 3px; max-width: 92%; margin: 10px 0; }
 .chat-message.user { margin-left: auto; }
@@ -449,6 +472,8 @@ body.is-pointer-dragging { cursor: grabbing; user-select: none; }
 .page-preview-sheet > .milkdown { width: 100%; height: 100%; background: transparent; }
 .page-preview-sheet > .milkdown { --crepe-color-primary: var(--link) !important; }
 .page-preview-content { width: 100%; height: 100%; min-height: 0 !important; padding: 0 !important; overflow: hidden; color: var(--ink); font-size: calc(17px * var(--document-scale, 1)) !important; line-height: 1.62; overflow-wrap: anywhere; word-break: break-word; }
+.page-preview-sheet.oversized { aspect-ratio: auto; }
+.page-preview-sheet.oversized > .milkdown, .page-preview-sheet.oversized .page-preview-content { height: auto; }
 .page-preview-content a { color: var(--link) !important; text-decoration-color: color-mix(in oklch, var(--link) 48%, transparent); text-underline-offset: .14em; }
 .page-preview-content pre, .page-preview-content code { max-width: 100%; overflow-wrap: anywhere; white-space: pre-wrap !important; word-break: break-word; }
 .page-preview-content table { display: table; width: 100%; max-width: 100%; table-layout: fixed; }
@@ -681,6 +706,14 @@ body[data-theme="dark"] .library-button.active .lucide { color: var(--accent); }
 .source-editor-input:focus-visible { border-color: var(--accent); outline: 2px solid color-mix(in oklch, var(--accent) 35%, transparent); outline-offset: 2px; }
 
 /* Keep the document typography consistent with the surrounding Mac workspace. */
+.preview-label { display: inline-flex; align-items: center; gap: 12px; }
+.preview-label button { background: transparent; border: 0; color: var(--link); font: inherit; font-weight: 600; cursor: pointer; }
+.preview-label button:hover { text-decoration: underline; }
+.preview-label kbd { font: inherit; color: var(--muted); margin-left: 4px; }
+.page-preview-content .footnotes { border-top: 1px solid var(--line); font-size: .9em; }
+.page-preview-content .footnotes h2 { font-size: 1em !important; }
+.page-preview-content td, .page-preview-content th { padding: 5px 8px; border: 1px solid var(--line); }
+.page-preview-content table { border-collapse: collapse; }
 .preview-label.hidden, .editor-toolbar-slot:empty { display: none; }
 .tab:not(.missing) .color-dot.neutral { display: none; }
 .document-editor .milkdown {

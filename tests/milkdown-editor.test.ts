@@ -34,6 +34,20 @@ describe('visual Milkdown editor', () => {
     await editor.destroy();
   });
 
+  it('keeps image descriptions and Windows line endings when editing a separate paragraph', async () => {
+    const original = '---\r\ntitle: Demo\r\n---\r\n# Example\r\n\r\n![Red kite](kite.png "Photo")\r\n\r\nNotes.\r\n';
+    const onChange = vi.fn();
+    const editor = await createDocumentEditor(document.body, original, onChange, '/notes/Example.md');
+    try {
+      editor.replace?.('Notes', 'Details');
+      expect(editor.getMarkdown()).toBe(original.replace('Notes', 'Details'));
+      expect(onChange.mock.lastCall?.[0]).toBe(editor.getMarkdown());
+      expect(editor.getHTML?.()).toContain('alt="Red kite"');
+      await editor.setMode?.('source');
+      expect(editor.getMarkdown()).toBe(original.replace('Notes', 'Details'));
+    } finally { await editor.destroy(); }
+  });
+
   it('publishes a document change synchronously for immediate recovery', async () => {
     const onChange = vi.fn();
     const editor = await createVisualMilkdownEditor(document.body, '# Existing\n', onChange, '/notes/quick.md');

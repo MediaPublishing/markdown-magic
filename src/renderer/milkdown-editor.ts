@@ -1,4 +1,5 @@
 import { anchorAt, locateAnchor } from '../shared/conversations';
+import { imageBlockSchema } from '@milkdown/kit/component/image-block';
 import { Crepe } from '@milkdown/crepe';
 import { editorViewCtx, prosePluginsCtx, serializerCtx, parserCtx } from '@milkdown/kit/core';
 import { Plugin, TextSelection } from '@milkdown/kit/prose/state';
@@ -10,6 +11,7 @@ import { shouldUseSourceEditor } from './editor-content';
 import { findDocumentTextMatches, replaceDocumentTextMatches } from './editor-operations';
 import { resolveDocumentImageUrl, resolveLocalImageSources } from './local-media';
 import { createSourceEditor } from './source-editor';
+import botIcon from 'lucide-static/icons/bot.svg?raw';
 
 function editorLabel(): string {
   return document.documentElement.lang.toLowerCase().startsWith('en') ? 'Document' : 'Dokument';
@@ -22,7 +24,12 @@ export const createVisualMilkdownEditor: DocumentEditorFactory = async (root, in
 
   let documentPath = initialDocumentPath;
   let source = initialMarkdown;
-  let visualChanged = false;
+  let original = initialMarkdown;
+  let canonicalOriginal = '';
+  const format = (value: string) => {
+    const body = original.includes('\r\n') ? value.replace(/\r?\n/g, '\r\n') : value;
+    return original.startsWith('\uFEFF') && !body.startsWith('\uFEFF') ? '\uFEFF' + body : body;
+  };
   let programmaticUpdate = false;
   let readyForChanges = false;
 
@@ -33,6 +40,14 @@ export const createVisualMilkdownEditor: DocumentEditorFactory = async (root, in
       [Crepe.Feature.TopBar]: true,
     },
     featureConfigs: {
+      [Crepe.Feature.Toolbar]: {
+        buildToolbar: (builder) => builder.addGroup('assistant', 'Assistant').addItem('discuss-selection', {
+          icon: `<span data-testid="assistant-selection-icon">${botIcon}</span>`,
+          label: document.documentElement.lang === 'en' ? 'Edit selection with assistant' : 'Auswahl mit Assistenten bearbeiten',
+          active: () => false,
+          onRun: () => { editorRoot.dispatchEvent(new CustomEvent('assistant-discuss-selection', { bubbles: true })); },
+        }),
+      },
       [Crepe.Feature.ImageBlock]: {
         proxyDomURL: (source) => resolveDocumentImageUrl(source, documentPath) ?? source,
       },
@@ -40,15 +55,41 @@ export const createVisualMilkdownEditor: DocumentEditorFactory = async (root, in
   });
 
   crepe.editor.config((ctx) => {
+    // Crepe uses the Markdown alt field for its resize ratio. Preserve the
+    // author's description separately, including empty and numeric labels.
+    ctx.update(imageBlockSchema.key, previous => context => {
+      const schema = previous(context);
+      return {
+        ...schema,
+        attrs: { ...schema.attrs, alt: { default: '', validate: 'string' } },
+        parseMarkdown: {
+          ...schema.parseMarkdown,
+          runner: (state, node, type) => {
+            const alt = String(node.alt ?? '');
+            const ratio = /^(?:0|1)\.\d{2}$/.test(alt) ? Number(alt) || 1 : 1;
+            state.addNode(type, { src: String(node.url ?? ''), caption: String(node.title ?? ''), ratio, alt });
+          },
+        },
+        toMarkdown: {
+          ...schema.toMarkdown,
+          runner: (state, node) => {
+            const { alt, caption, src, ratio } = node.attrs;
+            const resized = ratio !== 1 && (!alt || /^(?:0|1)\.\d{2}$/.test(alt));
+            state.openNode('paragraph');
+            state.addNode('image', undefined, undefined, { title: caption, url: src, alt: resized ? ratio.toFixed(2) : alt });
+            state.closeNode();
+          },
+        },
+      };
+    });
     ctx.update(prosePluginsCtx, (plugins) => plugins.concat(new Plugin({
       state: {
         init: () => undefined,
         apply: (transaction) => {
           if (!readyForChanges || destroyed || programmaticUpdate || !transaction.docChanged) return;
           const markdown = ctx.get(serializerCtx)(transaction.doc);
-          visualChanged = true;
-          source = markdown;
-          onChange(markdown);
+          source = markdown === canonicalOriginal ? original : format(markdown);
+          onChange(source);
         },
       },
     })));
@@ -58,6 +99,7 @@ export const createVisualMilkdownEditor: DocumentEditorFactory = async (root, in
   const imageObserver = new MutationObserver(() => resolveLocalImageSources(editorRoot, documentPath));
 
   await crepe.create();
+  canonicalOriginal = crepe.getMarkdown();
   readyForChanges = true;
   const editableSurface = editorRoot.querySelector<HTMLElement>('.ProseMirror');
   editableSurface?.setAttribute('aria-label', editorLabel());
@@ -93,29 +135,31 @@ export const createVisualMilkdownEditor: DocumentEditorFactory = async (root, in
       if (state.selection.empty) return undefined;
       const start = 'MMSTART' + crypto.randomUUID().replaceAll('-', '');
       const end = 'MMEND' + crypto.randomUUID().replaceAll('-', '');
-      const startMarks = state.doc.resolve(Math.min(state.selection.from + 1, state.selection.to)).marks();
-      const endMarks = state.doc.resolve(Math.max(state.selection.from, state.selection.to - 1)).marks();
+      const wholeTextBlock = state.selection.$from.sameParent(state.selection.$to)
+        && state.selection.$from.parentOffset === 0 && state.selection.$to.parentOffset === state.selection.$to.parent.content.size;
+      const startMarks = wholeTextBlock ? [] : state.doc.resolve(Math.min(state.selection.from + 1, state.selection.to)).marks();
+      const endMarks = wholeTextBlock ? [] : state.doc.resolve(Math.max(state.selection.from, state.selection.to - 1)).marks();
       const marked = state.tr.insert(state.selection.to, state.schema.text(end, endMarks)).insert(state.selection.from, state.schema.text(start, startMarks)).doc;
       const serialize = ctx.get(serializerCtx);
-      const value = serialize(marked);
+      const value = format(serialize(marked));
       const from = value.indexOf(start); const to = value.indexOf(end) - start.length;
       if (from < 0 || to <= from) return undefined;
       const canonical = value.replace(start, '').replace(end, '');
-      if (canonical !== serialize(state.doc)) return undefined;
+      if (canonical !== format(serialize(state.doc))) return undefined;
       const anchor = anchorAt(canonical, from, to);
-      const current = visualChanged ? crepe.getMarkdown() : source;
-      if (current === canonical) return anchor;
-      const located = locateAnchor(current, anchor);
+      if (source === canonical) return anchor;
+      const located = locateAnchor(source, anchor);
       return located.status === 'attached' ? located : undefined;
     }),
     isSource: false,
-    getMarkdown: () => visualChanged ? crepe.getMarkdown() : source,
+    getMarkdown: () => source,
     setMarkdown: async (markdown) => {
       source = markdown;
-      visualChanged = false;
+      original = markdown;
       programmaticUpdate = true;
       try {
         await crepe.editor.action(replaceAll(markdown, true));
+        canonicalOriginal = crepe.getMarkdown();
       } finally {
         programmaticUpdate = false;
       }

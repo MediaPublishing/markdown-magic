@@ -535,3 +535,113 @@ test('editing Markdown with embedded HTML retains tags, attributes and comments'
     expect(await fs.readFile(path.join(f.documents, 'Embedded.md'), 'utf8')).toContain(original.trim());
   } finally { await f.app.close(); }
 });
+
+test('roundtrip keeps local image bytes, alt and CRLF through duplicate and PDF', async () => {
+  test.setTimeout(120_000);
+  const article = '---\r\ntitle: Demo\r\n---\r\n# Example\r\n\r\n![pixel.png](pixel.png "Photo")\r\n\r\nEnd.\r\n';
+  const f = await fixture({ 'Demo.md': article }, false);
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  try {
+    await fs.writeFile(path.join(f.documents, 'pixel.png'), pixel);
+    await f.page.locator('[data-library-view="places"]').click();
+    await f.page.locator('.file-item', { hasText: 'Demo.md' }).click();
+    await expect(f.page.locator('.ProseMirror h1')).toHaveText('Example');
+    await f.page.locator('[data-action="toggle-editor-mode"]').click();
+    await expect(f.page.locator('.source-editor-input')).toHaveValue(article.replaceAll('\r\n', '\n'));
+    await f.page.locator('[data-action="toggle-editor-mode"]').click();
+    const pdf = path.join(f.other, 'Preview.pdf');
+    await stubSave(f.app, pdf);
+    await f.page.locator('.document-title').click();
+    await f.page.locator('[data-document-action="export-pdf"]').click();
+    await expect.poll(() => fs.stat(pdf).then(s => s.size, () => 0)).toBeGreaterThan(100);
+    const data = (await fs.readFile(pdf)).toString('latin1');
+    expect(data.startsWith('%PDF-')).toBe(true);
+    expect.soft(/\/Subtype\s*\/Image\b/.test(data)).toBe(true);
+    const copy = path.join(f.other, 'New note.md');
+    await stubSave(f.app, copy);
+    await f.page.locator('.document-title').click();
+    await f.page.locator('[data-document-action="duplicate-document"]').click();
+    await expect(f.page.locator('.document-title')).toContainText('New note.md');
+    const result = await fs.readFile(copy, 'utf8');
+    const url = result.match(/!\[pixel\.png\]\(([^ ]+)/)?.[1];
+    expect(url).toMatch(/^New%20note\.md\.assets\//);
+    expect(result).toBe(article.replace('(pixel.png', '(' + url));
+    expect(await fs.readFile(path.join(f.other, decodeURIComponent(url!)))).toEqual(pixel);
+    await expect.poll(() => f.page.locator('.ProseMirror img').first().evaluate(node => (node as HTMLImageElement).naturalWidth)).toBe(1);
+    expect(await fs.readFile(path.join(f.documents, 'Demo.md'), 'utf8')).toBe(article);
+  } finally { await f.app.close(); }
+});
+
+test('roundtrip shows the final line of an oversized source block in page preview', async () => {
+  test.setTimeout(120_000);
+  const content = 'Example line.\n'.repeat(150) + 'Last line.';
+  const f = await fixture({ 'Example.txt': content });
+  try {
+    await f.page.getByTestId('view-menu-button').click();
+    await f.page.locator('#view-menu [data-menu-view="pages"]').click();
+    const preview = f.page.locator('.page-preview-content');
+    await expect(preview.last()).toContainText('Last line.');
+    const clipped = await preview.evaluateAll(pages => pages.some(page => {
+      const sheet = page.closest('.page-preview-sheet')!;
+      return page.scrollHeight > page.clientHeight + 1 || sheet.scrollHeight > sheet.clientHeight + 1;
+    }));
+    expect.soft(clipped).toBe(false);
+    expect(await fs.readFile(path.join(f.documents, 'Example.txt'), 'utf8')).toBe(content);
+  } finally { await f.app.close(); }
+});
+
+test('roundtrip previews protected Markdown, exports it and returns to the same source selection', async () => {
+  test.setTimeout(120_000);
+  const article = [
+    '---', 'title: HiddenMetadata', '---', '', '# Field notes', '',
+    'Text with **emphasis** and a note[^a].', '', '| Name | Count |', '| --- | --- |', '| Red | 3 |',
+    '', '[^a]: Footnote content.', '',
+  ].join('\r\n');
+  const f = await fixture({ 'Field.md': article, 'Other.md': '# Other\n' });
+  try {
+    const file = path.join(f.documents, 'Field.md');
+    const source = f.page.locator('.source-editor-input');
+    const toggle = f.page.locator('[data-action="toggle-editor-mode"]');
+    const initial = await fs.stat(file);
+    await expect(toggle).toHaveText(/Vorschau|Preview/);
+    await source.evaluate((el: HTMLTextAreaElement) => { el.focus(); el.setSelectionRange(5, 12); });
+    await toggle.click();
+    const preview = f.page.locator('.page-preview-grid');
+    await expect(preview.locator('h1')).toHaveText('Field notes');
+    await expect(preview.locator('strong')).toHaveText('emphasis');
+    await expect(preview.locator('table')).toContainText('Red');
+    await expect(preview.locator('.footnotes')).toContainText('Footnote content.');
+    await expect(preview).not.toContainText('HiddenMetadata');
+    await preview.locator('a[data-footnote-ref]').click();
+    await expect(f.page.locator('.preview-label button')).toBeVisible();
+    await expect(source).toBeHidden();
+    if (process.env.MM_CAPTURE_QA) await f.page.screenshot({ path: 'receipts/roundtrip-preview.png' });
+    await f.page.setViewportSize({ width: 900, height: 620 });
+    await expect(preview.locator('h1')).toBeVisible();
+    expect(await f.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (process.env.MM_CAPTURE_QA) await f.page.screenshot({ path: 'receipts/roundtrip-narrow.png' });
+    const pdf = path.join(f.other, 'Field.pdf');
+    await stubSave(f.app, pdf);
+    await f.page.locator('.document-title').click();
+    await f.page.locator('[data-document-action="export-pdf"]').click();
+    await expect.poll(() => fs.stat(pdf).then(s => s.size, () => 0)).toBeGreaterThan(100);
+    await f.page.keyboard.press('Escape');
+    await expect(source).toBeFocused();
+    expect(await source.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([5, 12]);
+    await toggle.click();
+    await f.page.locator('.preview-label button').click();
+    await expect(source).toBeVisible();
+    await toggle.click();
+    await f.page.locator('.tab', { hasText: 'Other.md' }).click();
+    await expect(f.page.locator('.document-editor .ProseMirror h1')).toBeVisible();
+    await f.page.locator('.tab', { hasText: 'Field.md' }).click();
+    await expect(source).toBeVisible();
+    expect(await fs.readFile(file)).toEqual(Buffer.from(article));
+    expect((await fs.stat(file)).mtimeMs).toBe(initial.mtimeMs);
+    await source.fill(article.replace('Field notes', 'New field notes'));
+    await toggle.click();
+    await expect(preview.locator('h1')).toHaveText('New field notes');
+    await toggle.click();
+    await expect.poll(() => fs.readFile(file, 'utf8')).toBe(article.replace('Field notes', 'New field notes'));
+  } finally { await f.app.close(); }
+});
