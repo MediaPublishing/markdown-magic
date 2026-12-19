@@ -18,6 +18,7 @@ import type { MarkdownMagicBridge, EditorTab, FileEntry, FileSystemNode, GroupCo
 import type { AssistantChatMessage, AssistantProposal, AssistantProvider, AssistantProviderStatus } from '../shared/assistant';
 import { locales, normalizeLocale, ONBOARDING_STEPS, translate, type Locale, type TranslationKey } from './i18n';
 import type { DocumentEditor } from './document-editor';
+import { createFindBar } from './find-bar';
 import { createDocumentEditor } from './document-editor';
 import { isMarkdownDocument, shouldUseSourceEditor } from './editor-content';
 import { markdownPreview, presentationHtml } from './markdown-preview';
@@ -1162,7 +1163,7 @@ function bindEvents(root: HTMLElement): void {
   }
   menuUnsubscribe = window.markdownMagic.onMenuAction((action) => {
     if (action === 'new-document') void newDocument();
-    if (['save-as', 'rename-document', 'move-document', 'duplicate-document', 'find', 'find-next', 'print', 'export-pdf', 'settings'].includes(action)) void runAction(action);
+    if (['save-as', 'rename-document', 'move-document', 'duplicate-document', 'find', 'find-next', 'find-previous', 'print', 'export-pdf', 'settings'].includes(action)) void runAction(action);
     if (action === 'save') void saveActiveTab(true);
     if (action === 'open-folder') void chooseFolder();
     if (action === 'open-file') void chooseDocument();
@@ -1855,7 +1856,13 @@ async function newDocument(content = ''): Promise<void> {
   activeEditor?.focus?.();
 }
 
+function closeDocumentTools(): void {
+  boundRoot?.querySelector('.find-bar')?.remove();
+  boundRoot?.querySelector('.outline-panel')?.remove();
+}
+
 function detachActiveSession(): void {
+  closeDocumentTools();
   const previous = [...sessions.values()].find((item) => item.editor === activeEditor);
   if (previous) {
     previous.scrollTop = elements?.editorHost.scrollTop ?? 0;
@@ -1887,6 +1894,14 @@ async function loadActiveTab(): Promise<void> {
     ]);
     if (generation !== loadGeneration) return;
     const recovery = recovered.recovery;
+    const encodingError = 'unsupportedEncoding' in result && result.unsupportedEncoding;
+    if (!result.file && !recovery && encodingError) {
+      state = setTabMissing(state, activeTab.id, false);
+      const message = result.error ?? t('fileLoadFailed');
+      renderMissingDocumentState(activeTab, message);
+      setStatus(message, true);
+      return;
+    }
     if (!result.file && !recovery) {
       state = setTabMissing(state, activeTab.id, true);
       conflictedPaths.add(activeTab.path);
@@ -1907,12 +1922,13 @@ async function loadActiveTab(): Promise<void> {
       setStatus(t('recoveredDraft'));
     }
     if (!result.file || (recovery && recovery.baseMtimeMs !== result.file.mtimeMs)) conflictedPaths.add(activeTab.path);
-    state = setTabMissing(state, activeTab.id, !result.file);
+    state = setTabMissing(state, activeTab.id, !result.file && !encodingError);
     const owner = session;
     host.addEventListener('document-editor-modechange', () => {
       owner.toolbar?.remove();
       owner.toolbar = host.querySelector('.milkdown-top-bar');
       if (state.activeTabId === owner.id) {
+        closeDocumentTools();
         elements?.editorToolbarSlot.replaceChildren();
         if (owner.toolbar) elements?.editorToolbarSlot.append(owner.toolbar);
         schedulePagePreview();
@@ -1959,6 +1975,7 @@ function queueRecovery(session: DocumentSession): Promise<boolean> {
 
 function handleSessionChange(session: DocumentSession, markdown: string): void {
   if (session.suppress || markdown === session.content) return;
+  if (session.editor === activeEditor) boundRoot?.querySelector('.outline-panel')?.remove();
   if (capturedSelection?.tabId === session.id) {
     const moved = moveAnchor(session.content, markdown, capturedSelection.anchor);
     capturedSelection = moved.status === 'attached' ? { tabId: session.id, anchor: moved } : undefined;
@@ -1989,13 +2006,13 @@ function renderWelcome(): void {
   elements.emptyState.innerHTML = `<div class="welcome-copy"><span class="welcome-icon">${iconMarkup(fileTextIcon)}</span><h2>${t('welcomeTitle')}</h2><p>${t('welcomeDescription')}</p><div class="welcome-actions"><button class="primary-action" data-action="new-file">${iconMarkup(plusIcon)}${t('newFile')}<kbd>⌘N</kbd></button><button class="ghost-action" data-action="open-file">${t('openAnotherFile')}<kbd>⌘O</kbd></button></div><div class="welcome-recents">${recentDocumentsMarkup()}</div></div>`;
 }
 
-function renderMissingDocumentState(tab: EditorTab): void {
+function renderMissingDocumentState(tab: EditorTab, encodingError?: string): void {
   if (!elements) return;
   elements.emptyState.classList.add('missing-document-state');
   elements.emptyState.innerHTML = `
     <span class="missing-document-icon" aria-hidden="true">${iconMarkup(conflictIcon)}</span>
-    <h2>${t('missingDocumentTitle')}</h2>
-    <p>${escapeHtml(text('missingDocumentDescription', tab.title))}</p>
+    <h2>${encodingError ? escapeHtml(tab.title) : t('missingDocumentTitle')}</h2>
+    <p>${escapeHtml(encodingError ?? text('missingDocumentDescription', tab.title))}</p>
     <div class="missing-document-actions">
       <button class="primary-action" type="button" data-action="open-file">${t('openAnotherFile')}</button>
       <button class="ghost-action" type="button" data-close-tab="${escapeHtml(tab.id)}">${t('closeMissingTab')}</button>
@@ -2475,7 +2492,7 @@ async function saveSession(session: DocumentSession, explicit: boolean): Promise
         renderConflictCenter();
         if (!explicit) { setStatus(t('externalConflict'), true); return false; }
         const compared = await window.markdownMagic.readFile(session.path);
-        if (!compared.file) { setStatus(t('conflictLoadFailed'), true); return false; }
+        if (!compared.file) { setStatus(compared.error ?? t('conflictLoadFailed'), true); return false; }
         const accepted = await compareConflict(tab, content, compared.file.content);
         if (!accepted) return false;
         expected = compared.file.mtimeMs;
@@ -3381,7 +3398,7 @@ function setDocumentViewMode(mode: 'flow' | 'pages', temporary = false): void {
   documentViewMode = mode;
   temporaryPreview = temporary;
   if (!temporary) window.localStorage.setItem('markdown-magic:view-mode', mode);
-  if (mode === 'pages') boundRoot?.querySelector('.find-bar')?.remove();
+  if (mode === 'pages') closeDocumentTools();
   applyDocumentView();
   if (returning) activeEditor?.focus?.();
 }
@@ -3528,6 +3545,7 @@ async function saveDocumentAs(operation: 'save' | 'move' | 'duplicate'): Promise
   if (conversationsByPath.has(path)) await saveConversations(path);
   await loadFileTree();
   resolveStatus(); render();
+  if (result.originalKept) setStatus(t('originalKept'));
 }
 
 function showDocumentMenu(): void {
@@ -3572,45 +3590,45 @@ function showDocumentMenu(): void {
 function showFind(): void {
   if (documentViewMode === 'pages') setDocumentViewMode('flow');
   if (!activeEditor || !elements) return;
+  boundRoot?.querySelector('.outline-panel')?.remove();
   let bar = boundRoot?.querySelector<HTMLElement>('.find-bar');
   if (!bar) {
-    bar = document.createElement('div'); bar.className = 'find-bar'; bar.setAttribute('role', 'search');
-    bar.innerHTML = `<input type="search" data-testid="find-input" aria-label="${t('findDocument')}" placeholder="${t('findDocument')}"><span class="find-count" role="status"></span><button class="icon-action" data-find-next aria-label="${t('findNext')}">↓</button><input data-testid="replace-input" aria-label="${t('replaceWith')}" placeholder="${t('replaceWith')}"><button class="ghost-action" data-action="replace-one">${t('replace')}</button><button class="ghost-action" data-action="replace-all">${t('replaceAll')}</button><button class="icon-action" data-find-close aria-label="${t('close')}">${iconMarkup(closeIcon)}</button>`;
-    elements.editorHost.parentElement?.insertBefore(bar, elements.editorHost);
-    bar.querySelector('[data-find-close]')?.addEventListener('click', () => { bar?.remove(); activeEditor?.focus?.(); });
-    bar.querySelector('[data-find-next]')?.addEventListener('click', () => findNext());
-    bar.querySelector('input')?.addEventListener('input', () => { findNext(); bar?.querySelector<HTMLInputElement>('input')?.focus(); });
-    bar.addEventListener('keydown', (event) => { if (event.key === 'Escape') { bar?.remove(); activeEditor?.focus?.(); } if (event.key === 'Enter') { event.preventDefault(); findNext(event.shiftKey); } });
+    bar = createFindBar(activeEditor, locale);
+    elements.editorHost.before(bar);
   }
-  bar.querySelector<HTMLInputElement>('[data-testid="find-input"]')?.focus();
+  const input = bar.querySelector<HTMLInputElement>('[data-testid="find-input"]')!;
+  input.focus();
+  input.select();
 }
 
 function findNext(backwards = false): void {
-  const input = boundRoot?.querySelector<HTMLInputElement>('[data-testid="find-input"]');
-  if (!input) { showFind(); return; }
-  const result = activeEditor?.find?.(input.value, backwards);
-  const counter = boundRoot?.querySelector('.find-count');
-  if (counter) counter.textContent = result ? `${result.index} / ${result.count}` : '0 / 0';
-}
-
-function replaceFound(all: boolean): void {
-  const query = boundRoot?.querySelector<HTMLInputElement>('[data-testid="find-input"]')?.value ?? '';
-  const replacement = boundRoot?.querySelector<HTMLInputElement>('[data-testid="replace-input"]')?.value ?? '';
-  if (!query) return;
-  activeEditor?.replace?.(query, replacement, all);
-  findNext();
+  const button = boundRoot?.querySelector<HTMLButtonElement>(backwards ? '[data-find-previous]' : '[data-find-next]');
+  if (button) button.click();
+  else showFind();
 }
 
 function showOutline(): void {
-  if (!elements) return;
+  if (!elements || !activeEditor) return;
+  if (documentViewMode === 'pages') setDocumentViewMode('flow');
+  boundRoot?.querySelector('.find-bar')?.remove();
   const existing = boundRoot?.querySelector('.outline-panel');
   if (existing) { existing.remove(); return; }
   const panel = document.createElement('nav'); panel.className = 'outline-panel'; panel.setAttribute('aria-label', t('outline'));
   const headings = activeEditor?.getHeadings?.() ?? [];
   panel.innerHTML = `<div class="outline-heading"><strong>${t('outline')}</strong><button class="icon-action" aria-label="${t('close')}">${iconMarkup(closeIcon)}</button></div>` + (headings.length ? headings.map((heading, index) => `<button class="outline-item" data-heading-index="${index}" style="--heading-level:${heading.level}">${escapeHtml(heading.text)}</button>`).join('') : `<p>${t('noHeadings')}</p>`);
-  panel.querySelector('.icon-action')?.addEventListener('click', () => panel.remove());
-  panel.addEventListener('click', (event) => { const index = eventElement(event)?.closest<HTMLElement>('[data-heading-index]')?.dataset.headingIndex; if (index !== undefined) activeEditor?.jumpToHeading?.(Number(index)); });
+  const close = () => { panel.remove(); activeEditor?.focus?.(); };
+  panel.querySelector('.icon-action')?.addEventListener('click', close);
+  panel.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); close(); }
+  });
+  panel.addEventListener('click', (event) => {
+    const index = eventElement(event)?.closest<HTMLElement>('[data-heading-index]')?.dataset.headingIndex;
+    if (index === undefined) return;
+    panel.remove();
+    activeEditor?.jumpToHeading?.(Number(index));
+  });
   elements.editorHost.parentElement?.append(panel);
+  (panel.querySelector<HTMLButtonElement>('.outline-item') ?? panel.querySelector<HTMLButtonElement>('.icon-action'))?.focus();
 }
 
 async function insertImage(sourcePath?: string): Promise<void> {
@@ -3668,8 +3686,7 @@ async function performAction(action: string): Promise<void> {
   if (action === 'duplicate-document') await saveDocumentAs('duplicate');
   if (action === 'open-file') await chooseDocument();
   if (action === 'find') showFind();
-  if (action === 'find-next') findNext();
-  if (action === 'replace-one' || action === 'replace-all') replaceFound(action === 'replace-all');
+  if (action === 'find-next' || action === 'find-previous') findNext(action === 'find-previous');
   if (action === 'outline') showOutline();
   if (action === 'copy-markdown' && activeEditor) { await navigator.clipboard.writeText(activeEditor.getMarkdown()); setStatus(t('copied')); }
   if (action === 'copy-file-path') {
@@ -4066,6 +4083,7 @@ function mountDialog(backdrop: HTMLElement, dialog: HTMLElement, options: { dism
 }
 
 function setLocale(nextLocale: Locale): void {
+  closeDocumentTools();
   locale = nextLocale;
   void window.markdownMagic.setAppLanguage(locale);
   window.localStorage.setItem('markdown-magic:locale', locale);
@@ -4098,7 +4116,7 @@ function localizeStaticChrome(): void {
   if (fileList) fileList.setAttribute('aria-label', t('navigationSubtitle'));
   if (groupRail) groupRail.setAttribute('aria-label', t('workspaces'));
   if (railLabel) railLabel.textContent = t('workspaces');
-  if (emptyText) emptyText.textContent = t('navigationSubtitle');
+  if (emptyText && !emptyText.closest('.missing-document-state')) emptyText.textContent = t('navigationSubtitle');
   if (emptyAction) emptyAction.textContent = t('chooseFolderTitle');
   if (readyStatus && !statusError) readyStatus.textContent = t('ready');
   const tabStrip = root.querySelector<HTMLElement>('.tab-strip');

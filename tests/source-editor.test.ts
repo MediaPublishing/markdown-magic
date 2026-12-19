@@ -58,3 +58,29 @@ describe('source document editor', () => {
     expect(editor.getMarkdown()).toBe('---\r\ntitle: Exact\r\n---\r\n# After\r\n');
   });
 });
+
+describe('source search and replace', () => {
+  it('replaces only the matched characters after Unicode case expansion', async () => {
+    const editor = await createSourceEditor(document.body, 'İ 😀 Red! RED?', vi.fn());
+    editor.replace?.('red', 'blue', true);
+    expect(editor.getMarkdown()).toBe('İ 😀 blue! blue?');
+    await editor.destroy();
+  });
+
+  it('navigates adjacent matches backwards without skipping every other one', async () => {
+    const editor = await createSourceEditor(document.body, 'aaaa', vi.fn());
+    expect(editor.find?.('a', true)).toEqual({ count: 4, index: 4 });
+    expect(editor.find?.('a', true)).toEqual({ count: 4, index: 3 });
+    await editor.destroy();
+  });
+
+  it('keeps an increasingly specific query anchored and honors case and word boundaries', async () => {
+    const editor = await createSourceEditor(document.body, 'rot rot Rotor Rot rot_2 überrot rot', vi.fn());
+    const options = { wholeWord: true, matchCase: true };
+    editor.find?.('ro');
+    expect(editor.find?.('rot', false, options, true)).toEqual({ count: 3, index: 1 });
+    editor.replace?.('rot', '$&', true, options);
+    expect(editor.getMarkdown()).toBe('$& $& Rotor Rot rot_2 überrot $&');
+    await editor.destroy();
+  });
+});

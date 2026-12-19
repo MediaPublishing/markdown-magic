@@ -1,10 +1,11 @@
 import { ConversationStore } from './conversation-store';
 import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
+import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { RecoverySnapshot, SaveDocumentRequest } from '../shared/types';
 import { nativeText } from './native-language';
-import { writeFileAtomically } from './files';
+import { readDocumentText, writeFileAtomically } from './files';
 import { RecoveryStore, validateDocumentId, validateRecovery } from './recovery-store';
 import { DraftStore } from './draft-store';
 import { HistoryStore } from './history-store';
@@ -20,6 +21,7 @@ type Services = {
   requireExisting(path: string): Promise<string>;
   allowDirectory(path: string): Promise<string>;
   userData: string;
+  loadedVersion(path: string): { mtimeMs: number; hash: string } | undefined;
   rememberSaved(path: string, content: string, mtimeMs: number): void;
 };
 export function registerDocumentIpc(s: Services): { recovery: RecoveryStore; drafts: DraftStore } {
@@ -68,6 +70,17 @@ export function registerDocumentIpc(s: Services): { recovery: RecoveryStore; dra
       || (request.suggestedName !== undefined && typeof request.suggestedName !== 'string')) throw new Error('Ungültiger Speicherauftrag.');
     validateDocumentId(request.tabId);
     const source = await s.requireDocument(request.sourcePath);
+    // Capture the version before the native dialog opens. The user may edit
+    // the original in another app while choosing a destination.
+    const version = s.loadedVersion(source);
+    const sourceUnchanged = async () => {
+      if (!version) return false;
+      try {
+        const stats = await fs.stat(source);
+        return Math.round(stats.mtimeMs) === version.mtimeMs
+          && createHash('sha256').update(await fs.readFile(source)).digest('hex') === version.hash;
+      } catch { return false; }
+    };
     const owner = s.window(); if (!owner) throw new Error('Kein Fenster geöffnet.');
     const name = path.basename(request.suggestedName || path.basename(source));
     const result = await dialog.showSaveDialog(owner, { title: request.operation === 'move' ? nativeText('Dokument bewegen', 'Move Document') : request.operation === 'duplicate' ? nativeText('Kopie sichern', 'Save a Copy') : nativeText('Dokument sichern', 'Save Document'), defaultPath: source.includes(`${path.sep}drafts${path.sep}`) ? name : path.join(path.dirname(source), name), filters: [{ name: 'Text und Markdown', extensions: [path.extname(name).slice(1) || 'md'] }] });
@@ -78,23 +91,39 @@ export function registerDocumentIpc(s: Services): { recovery: RecoveryStore; dra
     return withDocumentLocks([source, destination], async () => {
       const perform = async () => {
         const existing = await fs.stat(destination).catch((error) => { if (error.code === 'ENOENT') return null; throw error; });
+        if ((request.operation === 'move' || (source === destination && existing)) && !await sourceUnchanged()) {
+          throw new Error(nativeText(
+            'Die Originaldatei hat sich geändert. Sichere deine Änderungen über „Duplizieren“ in einer neuen Datei.',
+            'The original file has changed. Use Duplicate to save your edits in a new file.',
+          ));
+        }
+        let originalKept = false;
+        const previous = existing ? await readDocumentText(destination) : undefined;
         const content = await relocateImages(request.content, source, destination, s.requireExisting);
         // Checkpoint both sides before replacing any existing target, including unsaved editor text.
         await s.history().record(destination, content, Date.now(), 'assistant-before');
-        if (existing) await s.history().record(destination, await fs.readFile(destination, 'utf8'), Math.round(existing.mtimeMs), 'before-restore');
-        await writeFileAtomically(destination, content, existing ? Math.round(existing.mtimeMs) : undefined);
+        if (existing && previous !== undefined) {
+          await s.history().record(destination, previous, Math.round(existing.mtimeMs), 'before-restore');
+          await writeFileAtomically(destination, content, Math.round(existing.mtimeMs), createHash('sha256').update(previous).digest('hex'));
+        } else {
+          await writeFileAtomically(destination, content);
+        }
         const stats = await fs.stat(destination);
         s.rememberSaved(destination, content, Math.round(stats.mtimeMs));
         if (request.operation !== 'duplicate') {
           if (source !== destination) { await s.history().relocate(source, destination); await conversations.relocate(source, destination); }
           await s.store().update((state) => ({ ...state, tabs: state.tabs.map((tab) => tab.id === request.tabId ? { ...tab, path: destination, title: path.basename(destination), draft: false, dirty: false, missing: false } : tab) }));
           if (source !== destination) {
-            // The original remains recoverable. Native Trash failure leaves a harmless second copy.
-            if (await drafts.requireDraft(source).then(() => true, () => false)) await drafts.markSaved(source);
-            else if (request.operation === 'move') await shell.trashItem(source);
+            // The image copy and history transfer may take time. Leave any
+            // newer external edit in place even after the destination is saved.
+            if (request.operation === 'move' && !await sourceUnchanged()) originalKept = true;
+            else if (await drafts.requireDraft(source).then(() => true, () => false)) await drafts.markSaved(source);
+            else if (request.operation === 'move') {
+              try { await shell.trashItem(source); } catch { originalKept = true; }
+            }
           }
         }
-        return { path: destination, content, mtimeMs: Math.round(stats.mtimeMs) };
+        return { path: destination, content, mtimeMs: Math.round(stats.mtimeMs), originalKept };
       };
       return perform();
     });

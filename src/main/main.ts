@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { buildFileTree, isEditablePath, isPathInside, listMarkdownFiles, TEXT_EXTENSIONS, FileConflictError, writeFileAtomically } from './files';
+import { buildFileTree, isEditablePath, isPathInside, listMarkdownFiles, TEXT_EXTENSIONS, DocumentEncodingError, readDocumentText, FileConflictError, writeFileAtomically } from './files';
 import { nativeText, setNativeLanguage } from './native-language';
 import { HistoryStore } from './history-store';
 import { WorkspaceStore } from './workspace-store';
@@ -183,6 +183,7 @@ function buildMenu(): void {
     { label: nativeText('Bearbeiten', 'Edit'), submenu: [ { role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }, { type: 'separator' },
       { label: nativeText('Suchen…', 'Find…'), accelerator: 'CmdOrCtrl+F', click: () => sendMenuAction('find') },
       { label: nativeText('Weitersuchen', 'Find Next'), accelerator: 'CmdOrCtrl+G', click: () => sendMenuAction('find-next') },
+      { label: nativeText('Rückwärts suchen', 'Find Previous'), accelerator: 'CmdOrCtrl+Shift+G', click: () => sendMenuAction('find-previous') },
       { label: nativeText('Einstellungen…', 'Settings…'), accelerator: 'CmdOrCtrl+,', click: () => sendMenuAction('settings') },
     ] },
     {
@@ -252,7 +253,15 @@ function registerIpc(): void {
     setNativeLanguage(language); buildMenu();
     try { await writeFileAtomically(path.join(app.getPath('userData'), 'app-language.json'), JSON.stringify({ language })); return { ok: true }; } catch (error) { return failure(error); }
   });
-  recoveryStore = registerDocumentIpc({ window: () => mainWindow, store: getStore, history: getHistory, requireDocument: requireMarkdownInsideAllowedRoots, requireExisting: requireExistingPathInsideAllowedRoots, allowDirectory: registerAllowedRoot, userData: app.getPath('userData'), rememberSaved: (filePath, content, mtimeMs) => loadedHashes.set(filePath, { mtimeMs, hash: createHash('sha256').update(content).digest('hex') }) }).recovery;
+  recoveryStore = registerDocumentIpc({
+    window: () => mainWindow, store: getStore, history: getHistory,
+    requireDocument: requireMarkdownInsideAllowedRoots, requireExisting: requireExistingPathInsideAllowedRoots,
+    allowDirectory: registerAllowedRoot, userData: app.getPath('userData'),
+    loadedVersion: filePath => loadedHashes.get(filePath),
+    rememberSaved: (filePath, content, mtimeMs) => loadedHashes.set(filePath, {
+      mtimeMs, hash: createHash('sha256').update(content).digest('hex'),
+    }),
+  }).recovery;
   ipcMain.on('documents:close-ready', (event) => { if (event.sender === mainWindow?.webContents) closeReady = true; });
   ipcMain.on('documents:close-response', async (event, id: unknown, result: unknown) => {
     if (event.sender !== mainWindow?.webContents || typeof id !== 'string' || id !== pendingClose) return;
@@ -464,7 +473,7 @@ function registerIpc(): void {
   handleTrusted('files:read', async (_event, filePath: string): Promise<OperationResult & { file?: { content: string; mtimeMs: number } }> => {
     try {
       const safePath = await requireMarkdownInsideAllowedRoots(filePath);
-      const [content, stats] = await Promise.all([fs.readFile(safePath, 'utf8'), fs.stat(safePath)]);
+      const [content, stats] = await Promise.all([readDocumentText(safePath), fs.stat(safePath)]);
       loadedHashes.set(safePath, { mtimeMs: Math.round(stats.mtimeMs), hash: createHash('sha256').update(content).digest('hex') });
       return { ok: true, file: { content, mtimeMs: Math.round(stats.mtimeMs) } };
     } catch (error) {
@@ -510,7 +519,7 @@ function registerIpc(): void {
       return await documentQueue.run(safePath, async () => {
         // Autosave never recreates a deleted/moved file; Save As is the explicit recovery route.
         const previousStats = await fs.stat(safePath);
-        const previousContent = await fs.readFile(safePath, 'utf8');
+        const previousContent = await readDocumentText(safePath);
         if (expectedMtimeMs !== undefined && Math.round(previousStats.mtimeMs) !== expectedMtimeMs) throw new FileConflictError();
         const currentHash = createHash('sha256').update(previousContent).digest('hex');
         const loaded = loadedHashes.get(safePath);
@@ -553,7 +562,13 @@ function registerIpc(): void {
     try {
       if (typeof entryId !== 'string') throw new Error('Ungültiger Historieneintrag.');
       const safePath = await requireMarkdownInsideAllowedRoots(filePath);
-      const result = await documentQueue.run(safePath, () => getHistory().restore(safePath, entryId));
+      const result = await documentQueue.run(safePath, async () => {
+        const restored = await getHistory().restore(safePath, entryId);
+        loadedHashes.set(safePath, {
+          mtimeMs: restored.mtimeMs, hash: createHash('sha256').update(restored.content).digest('hex'),
+        });
+        return restored;
+      });
       return { ok: true, content: result.content, mtimeMs: result.mtimeMs };
     } catch (error) {
       return failure(error);
@@ -797,7 +812,12 @@ async function findExistingAncestor(targetPath: string): Promise<string> {
 }
 
 function failure(error: unknown): OperationResult {
-  return { ok: false, error: error instanceof Error ? error.message : 'Unbekannter Fehler.', ...(error instanceof FileConflictError ? { conflict: true } : {}) };
+  return {
+    ok: false,
+    error: error instanceof Error ? error.message : 'Unbekannter Fehler.',
+    ...(error instanceof FileConflictError ? { conflict: true } : {}),
+    ...(error instanceof DocumentEncodingError ? { unsupportedEncoding: true } : {}),
+  };
 }
 
 for (const argument of process.argv.slice(1)) {

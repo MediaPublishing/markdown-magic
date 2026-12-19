@@ -64,6 +64,7 @@ export type OperationResult = {
   ok: boolean;
   error?: string;
   conflict?: boolean;
+  unsupportedEncoding?: boolean;
 };
 
 export type RecentDocument = {
@@ -89,7 +90,7 @@ export type HistoryEntry = {
 
 export type RecoverySnapshot = { documentId: string; path: string; content: string; baseMtimeMs: number | null; revision: number; updatedAt: number };
 export type SaveDocumentRequest = { tabId: string; sourcePath: string; content: string; suggestedName?: string; operation: 'save' | 'move' | 'duplicate' };
-export type MenuAction = 'new-document' | 'save-as' | 'find' | 'find-next' | 'print' | 'export-pdf' | 'rename-document' | 'move-document' | 'duplicate-document' | 'settings' | 'check-updates' | 'open-folder' | 'open-file' | 'save' | 'editor-view' | 'page-view' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'close-active-tab' | 'close-active-group' | 'restore-closed-tab' | 'command-palette' | 'emoji-panel' | 'shortcuts';
+export type MenuAction = 'new-document' | 'save-as' | 'find' | 'find-next' | 'find-previous' | 'print' | 'export-pdf' | 'rename-document' | 'move-document' | 'duplicate-document' | 'settings' | 'check-updates' | 'open-folder' | 'open-file' | 'save' | 'editor-view' | 'page-view' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'close-active-tab' | 'close-active-group' | 'restore-closed-tab' | 'command-palette' | 'emoji-panel' | 'shortcuts';
 
 export type MarkdownMagicBridge = {
   rendererReady(): Promise<OperationResult>;
@@ -100,7 +101,7 @@ export type MarkdownMagicBridge = {
   writeRecovery(snapshot: RecoverySnapshot): Promise<OperationResult>;
   readRecovery(documentId: string): Promise<OperationResult & { recovery?: RecoverySnapshot; revision?: number }>;
   clearRecovery(documentId: string, revision: number): Promise<OperationResult>;
-  saveDocumentAs(request: SaveDocumentRequest): Promise<OperationResult & { canceled?: boolean; path?: string; mtimeMs?: number; content?: string }>;
+  saveDocumentAs(request: SaveDocumentRequest): Promise<OperationResult & { canceled?: boolean; path?: string; mtimeMs?: number; content?: string; originalKept?: boolean }>;
   getPathForFile(file: File): string;
   importImage(documentPath: string, sourcePath?: string): Promise<OperationResult & { markdown?: string }>;
   readHistory(path: string, entryId: string): Promise<OperationResult & { content?: string }>;

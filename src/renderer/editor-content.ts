@@ -1,3 +1,5 @@
+import { parse, postprocess, preprocess } from 'micromark';
+import { gfm } from 'micromark-extension-gfm';
 import type { DocumentHeading } from './document-editor';
 
 import { isMarkdownDocument, splitFrontmatter } from '../shared/markdown';
@@ -27,65 +29,35 @@ export function shouldUseSourceEditor(content: string, documentPath?: string): b
   return !isMarkdownDocument(documentPath) || hasUnsupportedMarkdown(splitFrontmatter(content).body);
 }
 
-export type TextMatch = { from: number; to: number };
-
-export function findTextMatches(text: string, query: string): TextMatch[] {
-  if (!query) return [];
-  const haystack = text.toLocaleLowerCase();
-  const needle = query.toLocaleLowerCase();
-  const matches: TextMatch[] = [];
-  let from = 0;
-
-  while (from <= haystack.length - needle.length) {
-    const index = haystack.indexOf(needle, from);
-    if (index < 0) break;
-    matches.push({ from: index, to: index + query.length });
-    from = index + Math.max(query.length, 1);
-  }
-
-  return matches;
-}
+export { findTextMatches, type TextMatch } from './text-search';
 
 export type SourceHeading = DocumentHeading & { from: number; to: number };
 
+// Use the same parser as the read-only preview. YAML headers, indented
+// examples, long fences and HTML blocks must never appear in the outline.
 export function getSourceHeadings(markdown: string): SourceHeading[] {
+  const source = splitFrontmatter(markdown).body.replace(/^\uFEFF/, '');
+  const offset = markdown.length - source.length;
   const headings: SourceHeading[] = [];
-  const lines = markdown.split(/\n/);
-  let offset = 0;
-  let fence: '`' | '~' | null = null;
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index] ?? '';
-    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
-    if (fenceMatch) {
-      const marker = fenceMatch[1]?.[0];
-      if (!fence) fence = marker === '~' ? '~' : '`';
-      else if (marker === fence) fence = null;
-      offset += line.length + 1;
-      continue;
-    }
-
-    if (!fence) {
-      const atx = line.match(/^\s{0,3}(#{1,6})\s+(.+?)(?:\s+#+\s*)?$/);
-      if (atx) {
-        const text = atx[2]?.trim() ?? '';
-        if (text) headings.push({ text, level: atx[1]!.length, from: offset, to: offset + line.length });
-      } else if (line.trim() && index + 1 < lines.length) {
-        const underline = lines[index + 1] ?? '';
-        const setext = underline.match(/^\s{0,3}(=+|-+)\s*$/);
-        if (setext) {
-          headings.push({
-            text: line.trim(),
-            level: setext[1]!.startsWith('=') ? 1 : 2,
-            from: offset,
-            to: offset + line.length,
-          });
-        }
+  let heading: SourceHeading | undefined;
+  const events = postprocess(parse({ extensions: [gfm()] }).document().write(preprocess()(source, undefined, true)));
+  for (const [kind, token] of events) {
+    const from = offset + token.start.offset;
+    const to = offset + token.end.offset;
+    if (token.type === 'atxHeading' || token.type === 'setextHeading') {
+      if (kind === 'enter') heading = { from, to, text: '', level: 0 };
+      else {
+        if (heading?.text && heading.level) headings.push(heading);
+        heading = undefined;
+      }
+    } else if (kind === 'enter' && heading) {
+      if (token.type === 'atxHeadingSequence' && !heading.level) heading.level = to - from;
+      if (token.type === 'setextHeadingLineSequence') heading.level = markdown[from] === '=' ? 1 : 2;
+      if (token.type === 'atxHeadingText' || token.type === 'setextHeadingText') {
+        heading.text = markdown.slice(from, to).trim().replace(/\s+/g, ' ');
+        if (token.type === 'setextHeadingText') heading.to = to;
       }
     }
-
-    offset += line.length + 1;
   }
-
   return headings;
 }

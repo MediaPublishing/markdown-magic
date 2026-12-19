@@ -1,46 +1,32 @@
 import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
 import type { Transaction } from '@milkdown/kit/prose/state';
 
-export type DocumentTextMatch = { from: number; to: number };
+import { createTextSearch, type FindOptions, type TextMatch } from './text-search';
 
-/** Finds matches inside individual text nodes so replacements retain that node's marks. */
-export function findDocumentTextMatches(doc: ProseMirrorNode, query: string): DocumentTextMatch[] {
+export type DocumentTextMatch = TextMatch;
+
+/** Search across marks, but never across inline objects or paragraph boundaries. */
+export function findDocumentTextMatches(doc: ProseMirrorNode, query: string, options?: FindOptions): DocumentTextMatch[] {
   if (!query) return [];
-  const needle = query.toLocaleLowerCase();
+  const search = createTextSearch(query, options);
   const matches: DocumentTextMatch[] = [];
-
   doc.descendants((node, position) => {
     if (!node.isTextblock) return;
-    let blockText = '';
-    const positions: number[] = [];
+    let text = '';
+    let start = 0;
+    const flush = () => {
+      if (!text) return;
+      for (const match of search(text, start)) matches.push(match);
+      text = '';
+    };
     node.forEach((child, offset) => {
-      if (!child.isText || !child.text) {
-        blockText += '\u0000';
-        positions.push(position + 1 + offset);
-        return;
-      }
-      blockText += child.text;
-      for (let index = 0; index < child.text.length; index += 1) {
-        positions.push(position + 1 + offset + index);
-      }
+      if (!child.isText || !child.text) { flush(); return; }
+      if (!text) start = position + 1 + offset;
+      text += child.text;
     });
-
-    const text = blockText.toLocaleLowerCase();
-    let from = 0;
-    while (from <= text.length - needle.length) {
-      const index = text.indexOf(needle, from);
-      if (index < 0) break;
-      const matchFrom = positions[index];
-      const matchLast = positions[index + query.length - 1];
-      if (matchFrom !== undefined && matchLast !== undefined) {
-        matches.push({ from: matchFrom, to: matchLast + 1 });
-      }
-      from = index + Math.max(query.length, 1);
-    }
-
+    flush();
     return false;
   });
-
   return matches;
 }
 

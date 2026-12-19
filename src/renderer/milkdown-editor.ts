@@ -7,6 +7,7 @@ import { getHTML, insert, outline, replaceAll } from '@milkdown/kit/utils';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/frame.css';
 import type { DocumentEditor, DocumentEditorFactory, FindResult } from './document-editor';
+import { nextMatchIndex, type FindOptions } from './text-search';
 import { shouldUseSourceEditor } from './editor-content';
 import { findDocumentTextMatches, replaceDocumentTextMatches } from './editor-operations';
 import { resolveDocumentImageUrl, resolveLocalImageSources } from './local-media';
@@ -108,16 +109,13 @@ export const createVisualMilkdownEditor: DocumentEditorFactory = async (root, in
   resolveLocalImageSources(editorRoot, documentPath);
   imageObserver.observe(editorRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 
-  const find = (query: string, backwards = false): FindResult => crepe.editor.action((ctx) => {
+  const find = (query: string, backwards = false, options?: FindOptions, refining = false): FindResult => crepe.editor.action((ctx) => {
     const view = ctx.get(editorViewCtx);
-    const matches = findDocumentTextMatches(view.state.doc, query);
+    const matches = findDocumentTextMatches(view.state.doc, query, options);
     if (!matches.length) return { count: 0, index: 0 };
 
     const selection = view.state.selection;
-    let index = backwards
-      ? matches.findLastIndex((match) => selection.empty ? match.to <= selection.from : match.to < selection.from)
-      : matches.findIndex((match) => match.from >= selection.to);
-    if (index < 0) index = backwards ? matches.length - 1 : 0;
+    const index = nextMatchIndex(matches, selection.from, selection.to, backwards, refining);
     const match = matches[index]!;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, match.from, match.to)).scrollIntoView());
     return { count: matches.length, index: index + 1 };
@@ -169,9 +167,9 @@ export const createVisualMilkdownEditor: DocumentEditorFactory = async (root, in
     focus: () => crepe.editor.action((ctx) => ctx.get(editorViewCtx).focus()),
     getHTML: () => crepe.editor.action(getHTML()),
     find,
-    replace: (query, replacement, all = false) => crepe.editor.action((ctx) => {
+    replace: (query, replacement, all = false, options) => crepe.editor.action((ctx) => {
       const view = ctx.get(editorViewCtx);
-      const matches = findDocumentTextMatches(view.state.doc, query);
+      const matches = findDocumentTextMatches(view.state.doc, query, options);
       if (!matches.length) return { count: 0, index: 0 };
 
       const selected = matches.find((match) => match.from === view.state.selection.from && match.to === view.state.selection.to);
@@ -180,7 +178,7 @@ export const createVisualMilkdownEditor: DocumentEditorFactory = async (root, in
         : [selected ?? matches.find((match) => match.from >= view.state.selection.to) ?? matches[0]!];
       view.dispatch(replaceDocumentTextMatches(view.state.tr, targets, replacement).scrollIntoView());
 
-      const remaining = findDocumentTextMatches(view.state.doc, query);
+      const remaining = findDocumentTextMatches(view.state.doc, query, options);
       if (!remaining.length) return { count: 0, index: 0 };
       const index = Math.max(0, remaining.findIndex((match) => match.from >= view.state.selection.from));
       return { count: remaining.length, index: index + 1 };

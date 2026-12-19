@@ -50,3 +50,20 @@ describe('visual editor text replacement', () => {
     expect(state.doc.textContent).toBe('Alpha and Alpha');
   });
 });
+
+it('keeps original offsets across marked text and Unicode case expansion', () => {
+  const doc = schema.node('doc', null, [schema.node('paragraph', null, [
+    schema.text('İ '), schema.text('Red', [schema.marks.strong.create()]), schema.text(' socks!'),
+  ])]);
+  const matches = findDocumentTextMatches(doc, 'RED socks');
+  expect(matches).toEqual([{ from: 3, to: 12 }]);
+  expect(replaceDocumentTextMatches(EditorState.create({ doc }).tr, matches, 'blue').doc.textContent).toBe('İ blue!');
+});
+
+it('checks whole words across formatting boundaries and escapes literal queries', () => {
+  const doc = schema.node('doc', null, [schema.node('paragraph', null, [
+    schema.text('Haus', [schema.marks.strong.create()]), schema.text('tür Haus HAUS a[b].*'),
+  ])]);
+  expect(findDocumentTextMatches(doc, 'Haus', { wholeWord: true, matchCase: true })).toEqual([{ from: 9, to: 13 }]);
+  expect(findDocumentTextMatches(doc, 'a[b].*')).toHaveLength(1);
+});

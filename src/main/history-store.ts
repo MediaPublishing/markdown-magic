@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { writeFileAtomically } from './files';
+import { readDocumentText, writeFileAtomically } from './files';
 import { SerialQueue } from './serial-queue';
 
 export type HistoryReason = 'save' | 'before-restore' | 'assistant-before' | 'manual';
@@ -119,14 +119,15 @@ export class HistoryStore {
     }
     const { directory, index } = await this.loadIndex(filePath);
     if (!index.entries.some((entry) => entry.id === entryId)) throw new Error('Historieneintrag nicht gefunden.');
-    return fs.readFile(this.snapshotPath(directory, entryId), 'utf8');
+    return readDocumentText(this.snapshotPath(directory, entryId));
   }
 
   async restore(filePath: string, entryId: string): Promise<{ content: string; mtimeMs: number }> {
     const content = await this.read(filePath, entryId);
     const currentStats = await fs.stat(filePath);
-    await this.record(filePath, await fs.readFile(filePath, 'utf8'), Math.round(currentStats.mtimeMs), 'before-restore');
-    await writeFileAtomically(filePath, content, Math.round(currentStats.mtimeMs));
+    const current = await readDocumentText(filePath);
+    await this.record(filePath, current, Math.round(currentStats.mtimeMs), 'before-restore');
+    await writeFileAtomically(filePath, content, Math.round(currentStats.mtimeMs), createHash('sha256').update(current).digest('hex'));
     const stats = await fs.stat(filePath);
     return { content, mtimeMs: Math.round(stats.mtimeMs) };
   }

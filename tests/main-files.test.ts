@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildFileTree, isEditablePath, isPathInside, listMarkdownFiles, writeFileAtomically } from '../src/main/files';
+import { buildFileTree, readDocumentText, isEditablePath, isPathInside, listMarkdownFiles, writeFileAtomically } from '../src/main/files';
 import { HistoryStore } from '../src/main/history-store';
 import { WorkspaceStore } from '../src/main/workspace-store';
 import type { MarkdownMagicBridge, WorkspaceState } from '../src/shared/types';
@@ -311,3 +311,39 @@ async function createTemporaryDirectory(): Promise<string> {
   temporaryDirectories.push(directory);
   return directory;
 }
+
+it('refuses to overwrite a non-UTF-8 document during history restore', async () => {
+  const directory = await createTemporaryDirectory();
+  const filePath = path.join(directory, 'external.md');
+  const bytes = Buffer.from([0x47, 0x72, 0xfc, 0xdf, 0x65]);
+  await fs.writeFile(filePath, bytes);
+  const history = new HistoryStore(path.join(directory, 'checkpoints'));
+  const entry = await history.record(filePath, 'Previous', 100, 'manual', 'Before');
+  await expect(history.restore(filePath, entry.id)).rejects.toThrow(/UTF-8/);
+  expect(await fs.readFile(filePath)).toEqual(bytes);
+  expect(await history.list(filePath)).toHaveLength(1);
+});
+
+it('preserves a UTF-8 BOM, CRLF, non-Latin letters and intentional replacement characters', async () => {
+  const filePath = path.join(await createTemporaryDirectory(), 'utf8.md');
+  const original = '\uFEFFGrüße 😀 漢字 \uFFFD\r\n';
+  await fs.writeFile(filePath, original);
+  expect(await readDocumentText(filePath)).toBe(original);
+});
+
+it.each([
+  ['UTF-16 without BOM', Buffer.from('text', 'utf16le')],
+  ['incomplete UTF-8', Buffer.from([0xe2, 0x82])],
+])('rejects %s before opening an editable document', async (_, bytes) => {
+  const filePath = path.join(await createTemporaryDirectory(), 'legacy.md');
+  await fs.writeFile(filePath, bytes);
+  await expect(readDocumentText(filePath)).rejects.toThrow(/UTF-8/);
+  expect(await fs.readFile(filePath)).toEqual(bytes);
+});
+
+it('rejects null characters before writing a document the editor cannot reopen', async () => {
+  const filePath = path.join(await createTemporaryDirectory(), 'valid.md');
+  await fs.writeFile(filePath, 'kept');
+  await expect(writeFileAtomically(filePath, 'invalid\0text')).rejects.toThrow(/UTF-8/);
+  expect(await readDocumentText(filePath)).toBe('kept');
+});

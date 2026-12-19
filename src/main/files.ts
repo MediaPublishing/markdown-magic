@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import { promises as fs } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -5,6 +6,7 @@ import { createHash } from 'node:crypto';
 import type { Dirent } from 'node:fs';
 import path from 'node:path';
 import type { FileEntry, FileSystemNode } from '../shared/types';
+import { nativeText } from './native-language';
 
 export const TEXT_EXTENSIONS = [
   '.md', '.markdown', '.mdown', '.mkd', '.txt', '.text',
@@ -38,6 +40,24 @@ export function isPathInside(rootPath: string, candidatePath: string): boolean {
   return relativePath === '' || (!relativePath.startsWith(`..${path.sep}`) && relativePath !== '..' && !path.isAbsolute(relativePath));
 }
 
+export class DocumentEncodingError extends Error {
+  constructor() {
+    super(nativeText(
+      'Diese Datei enthält ungültige UTF-8-Daten oder Nullzeichen. Speichere eine Kopie als UTF-8-Text und öffne diese.',
+      'This file contains invalid UTF-8 data or null characters. Save a copy as UTF-8 text and open that copy.',
+    ));
+    this.name = 'DocumentEncodingError';
+  }
+}
+
+// Never make a checkpoint or an editable copy from lossy replacement text.
+// Buffer.toString preserves a UTF-8 BOM and intentional U+FFFD characters.
+export async function readDocumentText(filePath: string): Promise<string> {
+  const bytes = await fs.readFile(filePath);
+  if (!isUtf8(bytes) || bytes.includes(0)) throw new DocumentEncodingError();
+  return bytes.toString('utf8');
+}
+
 export class FileConflictError extends Error {
   constructor() {
     super('Die Datei wurde außerhalb geändert.');
@@ -46,6 +66,7 @@ export class FileConflictError extends Error {
 }
 
 export async function writeFileAtomically(filePath: string, content: string, expectedMtimeMs?: number, expectedContentHash?: string): Promise<void> {
+  if (content.includes('\0')) throw new DocumentEncodingError();
   const writeTargetPath = await resolveAtomicWriteTarget(filePath);
   await fs.mkdir(path.dirname(writeTargetPath), { recursive: true });
   const existingStats = await fs.stat(writeTargetPath).catch((error: unknown) => {

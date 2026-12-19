@@ -645,3 +645,23 @@ test('roundtrip previews protected Markdown, exports it and returns to the same 
     await expect.poll(() => fs.readFile(file, 'utf8')).toBe(article.replace('Field notes', 'New field notes'));
   } finally { await f.app.close(); }
 });
+
+test('find filters stay scoped to the active document and preserve source offsets and CRLF', async () => {
+  const f = await fixture({ 'Find.txt': 'İ rot ROT rotbraun rot!\r\n', 'Other.txt': 'rot' });
+  try {
+    await f.page.setViewportSize({ width: 900, height: 700 });
+    await menu(f.app, 'find');
+    await f.page.getByTestId('find-input').fill('rot');
+    await f.page.locator('[data-find-case]').click();
+    await f.page.locator('[data-find-word]').click();
+    await expect(f.page.locator('.find-count')).toHaveText('1 / 2');
+    await menu(f.app, 'find-previous');
+    await expect(f.page.locator('.find-count')).toHaveText('2 / 2');
+    await f.page.getByTestId('replace-input').fill('blau');
+    await f.page.locator('[data-action="replace-all"]').click();
+    await expect.poll(() => fs.readFile(path.join(f.documents, 'Find.txt'), 'utf8')).toBe('İ blau ROT rotbraun blau!\r\n');
+    await f.page.locator('[data-tab-id]').filter({ hasText: 'Other.txt' }).first().click();
+    await expect(f.page.locator('.find-bar')).toHaveCount(0);
+    expect(await fs.readFile(path.join(f.documents, 'Other.txt'), 'utf8')).toBe('rot');
+  } finally { await f.app.close(); }
+});

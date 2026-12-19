@@ -53,3 +53,16 @@ describe('source outline parsing', () => {
     ]);
   });
 });
+
+it('excludes frontmatter, indentation and nested fence examples while retaining source offsets', () => {
+  const source = '\uFEFF---\r\ntitle: Heading\r\n# secret\r\n---\r\n\r\n````md\r\n```\r\n# example\r\n````\r\n    # indented\r\n# Article ###\r\n';
+  const from = source.indexOf('# Article');
+  expect(getSourceHeadings(source)).toEqual([{ text: 'Article', level: 1, from, to: from + '# Article ###'.length }]);
+});
+
+it('keeps headings out of block HTML and preserves the selected line of a setext heading', () => {
+  const source = '<div>\n# sample\n</div>\n\nArticle\n=======\n';
+  const headings = getSourceHeadings(source);
+  expect(headings.map(({ text, level }) => ({ text, level }))).toEqual([{ text: 'Article', level: 1 }]);
+  expect(source.slice(headings[0]!.from, headings[0]!.to)).toBe('Article');
+});

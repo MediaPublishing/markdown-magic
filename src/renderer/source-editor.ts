@@ -1,6 +1,7 @@
 import { anchorAt } from '../shared/conversations';
 import type { DocumentEditor, DocumentEditorFactory, FindResult } from './document-editor';
-import { findTextMatches, getSourceHeadings } from './editor-content';
+import { getSourceHeadings } from './editor-content';
+import { findTextMatches, nextMatchIndex, replaceTextMatches, type FindOptions } from './text-search';
 
 type SourceLabels = {
   editor: string;
@@ -121,16 +122,11 @@ export const createSourceEditor: DocumentEditorFactory = async (root, initialMar
   textarea.addEventListener('input', onInput);
   textarea.addEventListener('keydown', onKeyDown);
 
-  const find = (query: string, backwards = false): FindResult => {
-    const matches = findTextMatches(textarea.value, query);
+  const find = (query: string, backwards = false, options?: FindOptions, refining = false): FindResult => {
+    const matches = findTextMatches(textarea.value, query, options);
     if (!matches.length) return { count: 0, index: 0 };
 
-    const cursor = backwards ? textarea.selectionStart : textarea.selectionEnd;
-    const selectionEmpty = textarea.selectionStart === textarea.selectionEnd;
-    let index = backwards
-      ? matches.findLastIndex((match) => selectionEmpty ? match.to <= cursor : match.to < cursor)
-      : matches.findIndex((match) => match.from >= cursor);
-    if (index < 0) index = backwards ? matches.length - 1 : 0;
+    const index = nextMatchIndex(matches, textarea.selectionStart, textarea.selectionEnd, backwards, refining);
     const match = matches[index]!;
     textarea.setSelectionRange(match.from, match.to);
     return { count: matches.length, index: index + 1 };
@@ -148,24 +144,21 @@ export const createSourceEditor: DocumentEditorFactory = async (root, initialMar
     focus: () => textarea.focus(),
     getHTML: () => `<pre>${escapeHtml(currentSource)}</pre>`,
     find,
-    replace: (query, replacement, all = false) => {
-      const matches = findTextMatches(textarea.value, query);
+    replace: (query, replacement, all = false, options) => {
+      const matches = findTextMatches(textarea.value, query, options);
       if (!matches.length) return { count: 0, index: 0 };
 
       if (all) {
-        let value = textarea.value;
-        for (const match of matches.toReversed()) {
-          value = `${value.slice(0, match.from)}${replacement}${value.slice(match.to)}`;
-        }
+        const value = replaceTextMatches(textarea.value, matches, replacement);
         update(value);
-        return resultForSelection(findTextMatches(value, query), textarea.selectionStart);
+        return resultForSelection(findTextMatches(value, query, options), textarea.selectionStart);
       }
 
       const selected = matches.find((match) => match.from === textarea.selectionStart && match.to === textarea.selectionEnd);
       const match = selected ?? matches.find((item) => item.from >= textarea.selectionEnd) ?? matches[0]!;
       const value = `${textarea.value.slice(0, match.from)}${replacement}${textarea.value.slice(match.to)}`;
       update(value, match.from, match.from + replacement.length);
-      return resultForSelection(findTextMatches(value, query), textarea.selectionStart);
+      return resultForSelection(findTextMatches(value, query, options), textarea.selectionStart);
     },
     getHeadings: () => getSourceHeadings(textarea.value).map(({ text, level }) => ({ text, level })),
     jumpToHeading: (index) => {

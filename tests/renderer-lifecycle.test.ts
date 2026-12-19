@@ -62,10 +62,13 @@ it('retains a conflicted document and its editor across switches, keeps newer re
   expect(root.querySelector('.editor-toolbar-slot .milkdown-top-bar')).toBeNull();
   first.value = 'local text'; first.dispatchEvent(new Event('input'));
   await vi.waitFor(() => expect(recovery.get('draft-1')?.content).toBe('local text'));
+  menu('find');
+  await vi.waitFor(() => expect(root.querySelector('.find-bar')).not.toBeNull());
   disk.set('/drafts/draft-1.md', { content: 'external text', mtimeMs: 9 });
   menu('new-document');
   await vi.waitFor(() => expect(workspace.tabs).toHaveLength(2));
   await vi.waitFor(() => expect(root.querySelector('.editor-host textarea')).not.toBe(first));
+  expect(root.querySelector('.find-bar')).toBeNull();
   root.querySelector<HTMLElement>('[data-tab-id="draft-1"]')!.click();
   await vi.waitFor(() => expect(root.querySelector('.editor-host textarea')).toBe(first));
   expect(first.value).toBe('local text');

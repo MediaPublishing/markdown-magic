@@ -96,3 +96,15 @@ describe('visual Milkdown editor', () => {
     await editor.destroy();
   });
 });
+
+it('uses identical case and word filters in visual and source mode with intact marks', async () => {
+  const editor = await createDocumentEditor(document.body, 'İ **rot** ROT rotbraun rot.\n', vi.fn(), '/notes/colors.md');
+  try {
+    const options = { matchCase: true, wholeWord: true };
+    expect(editor.find?.('rot', false, options)?.count).toBe(2);
+    editor.replace?.('rot', 'blau', true, options);
+    expect(editor.getMarkdown()).toBe('İ **blau** ROT rotbraun blau.\n');
+    await editor.setMode?.('source');
+    expect(editor.find?.('blau', false, options)?.count).toBe(2);
+  } finally { await editor.destroy(); }
+});

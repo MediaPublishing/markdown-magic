@@ -57,7 +57,7 @@ const bridge: MarkdownMagicBridge = {
   switchToFolder: (path: string) => ipcRenderer.invoke('files:switch-folder', path),
   onMenuAction: (listener) => {
     const wrapped = (_event: unknown, action: unknown) => {
-      const allowedActions = ['new-document', 'save-as', 'find', 'find-next', 'print', 'export-pdf', 'rename-document', 'move-document', 'duplicate-document', 'settings', 'check-updates', 'open-folder', 'open-file', 'save', 'editor-view', 'page-view', 'zoom-in', 'zoom-out', 'zoom-reset', 'close-active-tab', 'close-active-group', 'restore-closed-tab', 'command-palette', 'emoji-panel', 'shortcuts'] as const;
+      const allowedActions = ['new-document', 'save-as', 'find', 'find-next', 'find-previous', 'print', 'export-pdf', 'rename-document', 'move-document', 'duplicate-document', 'settings', 'check-updates', 'open-folder', 'open-file', 'save', 'editor-view', 'page-view', 'zoom-in', 'zoom-out', 'zoom-reset', 'close-active-tab', 'close-active-group', 'restore-closed-tab', 'command-palette', 'emoji-panel', 'shortcuts'] as const;
       if (allowedActions.includes(action as typeof allowedActions[number])) listener(action as typeof allowedActions[number]);
     };
     ipcRenderer.on('markdown-magic-menu', wrapped);

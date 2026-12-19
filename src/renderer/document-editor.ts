@@ -1,3 +1,4 @@
+import type { FindOptions } from './text-search';
 import type { TextAnchor } from '../shared/conversations';
 import { isMarkdownDocument, shouldUseSourceEditor, splitFrontmatter } from './editor-content';
 import { createSourceEditor } from './source-editor';
@@ -13,8 +14,8 @@ export type DocumentEditor = {
   setMarkdown(markdown: string): Promise<void> | void;
   focus?(): void;
   getHTML?(): string;
-  find?(query: string, backwards?: boolean): FindResult;
-  replace?(query: string, replacement: string, all?: boolean): FindResult;
+  find?(query: string, backwards?: boolean, options?: FindOptions, refining?: boolean): FindResult;
+  replace?(query: string, replacement: string, all?: boolean, options?: FindOptions): FindResult;
   getHeadings?(): DocumentHeading[];
   jumpToHeading?(index: number): void;
   insertText?(text: string): void;
@@ -98,8 +99,8 @@ export const createDocumentEditor: DocumentEditorFactory = async (
     setMode: changeMode,
     focus: () => current.focus?.(),
     getHTML: () => current.getHTML?.() ?? '',
-    find: (query, backwards) => current.find?.(query, backwards) ?? { count: 0, index: 0 },
-    replace: (query, replacement, all) => current.replace?.(query, replacement, all) ?? { count: 0, index: 0 },
+    find: (query, backwards, options, refining) => current.find?.(query, backwards, options, refining) ?? { count: 0, index: 0 },
+    replace: (query, replacement, all, options) => current.replace?.(query, replacement, all, options) ?? { count: 0, index: 0 },
     getHeadings: () => current.getHeadings?.() ?? [],
     jumpToHeading: (index) => current.jumpToHeading?.(index),
     insertText: (text) => current.insertText?.(text),
