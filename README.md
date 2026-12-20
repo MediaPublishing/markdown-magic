@@ -4,7 +4,7 @@
 
 Ein visueller Markdown-Editor für den Mac: Öffnen, schreiben, wiederfinden. Neue Dokumente werden automatisch als lokale Entwürfe gesichert. Name und Speicherort wählst du später.
 
-[Website](https://markdown-magic.pages.dev/) · [Download 0.4.4 für Apple Silicon](https://github.com/MediaPublishing/markdown-magic/releases/download/v0.4.4/Markdown-Magic-0.4.4-arm64.dmg) · [Versionshinweise](docs/RELEASE-0.4.4.md)
+[Website](https://markdown-magic.pages.dev/) · [Download 0.4.5 für Apple Silicon](https://github.com/MediaPublishing/markdown-magic/releases/download/v0.4.5/Markdown-Magic-0.4.5-arm64.dmg) · [Versionshinweise](docs/RELEASE-0.4.5.md)
 
 ![Markdown Magic: lokale Entwürfe und visueller Editor](docs/screenshots/workspace-light.png)
 
@@ -47,11 +47,11 @@ Bei Markdown mit Fußnoten findest du im Quelltext oben die **Vorschau**. Dort s
 
 ## Installation und Updates
 
-1. [DMG herunterladen](https://github.com/MediaPublishing/markdown-magic/releases/download/v0.4.4/Markdown-Magic-0.4.4-arm64.dmg).
+1. [DMG herunterladen](https://github.com/MediaPublishing/markdown-magic/releases/download/v0.4.5/Markdown-Magic-0.4.5-arm64.dmg).
 2. `Markdown Magic.app` nach `Programme` ziehen.
 3. Markdown Magic aus „Programme“ öffnen und den ersten Start bestätigen.
 
-**Apple Silicon, macOS 13+.** Die Beta ist mit Apple Developer ID signiert und von Apple notarisiert. Version 0.4.4 erhältst du als manuellen Download über die [Release-Seite](https://github.com/MediaPublishing/markdown-magic/releases). Für die erste Version mit automatischen Updates ist noch einmal eine manuelle Installation nötig. [Update-Kanal und Testablauf](docs/UPDATES.md)
+**Apple Silicon, macOS 13+.** Die Beta ist mit Apple Developer ID signiert und von Apple notarisiert. Wenn du 0.4.4 oder älter verwendest, installiere 0.4.5 einmal per DMG. Aktiviere danach unter **Markdown Magic → Updates automatisch laden** die automatische Suche. Mit **Später** kannst du weiterschreiben. Das Update wird beim Beenden installiert. Über **Nach Updates suchen…** kannst du jederzeit selbst prüfen. [Update-Kanal und Testablauf](docs/UPDATES.md)
 
 Vorhandene Sitzungen werden mit einer Sicherung der alten Sitzungsdatei übernommen. Dokumentdateien werden nicht umsortiert. Entwürfe, Wiederherstellung und Historie liegen lokal im App-Datenordner. Ein vollständiges Systembackup bleibt sinnvoll: Die Wiederherstellung kann letzte Eingaben, die bei Stromausfall noch nicht auf die Festplatte geschrieben wurden, nicht garantieren.
 
@@ -74,7 +74,7 @@ Die Tests verwenden eigene temporäre Profile und Testdokumente. Für einen Test
 
 A visual Markdown editor for Mac: open, write, find it again. New documents are automatically saved as local drafts. Choose their names and locations later.
 
-[Website](https://markdown-magic.pages.dev/en/) · [Download 0.4.4 for Apple Silicon](https://github.com/MediaPublishing/markdown-magic/releases/download/v0.4.4/Markdown-Magic-0.4.4-arm64.dmg) · [Release notes](docs/RELEASE-0.4.4.md)
+[Website](https://markdown-magic.pages.dev/en/) · [Download 0.4.5 for Apple Silicon](https://github.com/MediaPublishing/markdown-magic/releases/download/v0.4.5/Markdown-Magic-0.4.5-arm64.dmg) · [Release notes](docs/RELEASE-0.4.5.md)
 
 ![Markdown Magic in dark focus mode](docs/screenshots/focus-dark.png)
 
@@ -115,9 +115,9 @@ If a Markdown file opens in source mode and offers **Preview**, click it to read
 
 ## Install and update
 
-[Download the DMG](https://github.com/MediaPublishing/markdown-magic/releases/download/v0.4.4/Markdown-Magic-0.4.4-arm64.dmg), then drag the app into Applications. Open Markdown Magic from Applications and confirm the first launch.
+[Download the DMG](https://github.com/MediaPublishing/markdown-magic/releases/download/v0.4.5/Markdown-Magic-0.4.5-arm64.dmg), then drag the app into Applications. Open Markdown Magic from Applications and confirm the first launch.
 
-**Apple Silicon, macOS 13+.** This beta is signed with Apple Developer ID and notarized by Apple. Install 0.4.4 manually from [releases](https://github.com/MediaPublishing/markdown-magic/releases). The first build with automatic updates also needs one manual installation. See [Update channel and verification](docs/UPDATES.md). Existing sessions are migrated with a backup; document files stay where they are. Recovery protects local writes but cannot guarantee final keystrokes not yet written to disk during a power failure.
+**Apple Silicon, macOS 13+.** This beta is signed with Apple Developer ID and notarized by Apple. If you use 0.4.4 or earlier, install 0.4.5 once from the DMG. Enable **Markdown Magic → Automatically Download Updates** for future releases. Choose **Later** to keep writing and install when you quit. For a one-time check, choose **Check for Updates…**. See [Update channel and verification](docs/UPDATES.md). Existing sessions are migrated with a backup; document files stay where they are. Recovery protects local writes but cannot guarantee final keystrokes not yet written to disk during a power failure.
 
 Writing needs no account or internet connection. No telemetry or proprietary format. Choose Claude, ChatGPT or local tools in the assistant. Claude runs your installed official Claude Code application; ChatGPT uses Codex. Sign-in and credentials stay with the official program, and subscription limits apply. Only Send shares text and conversation. Changes appear as a preview with Apply and Undo. Offline document help uses rules, not a language model.
 

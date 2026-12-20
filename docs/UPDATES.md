@@ -3,11 +3,11 @@
 ## Acceptance criteria
 
 - On a packaged Apple silicon Mac, the application menu and Help both offer a working manual check. The application menu also offers automatic checks with a persistent opt-in. Writing offline and development builds need no network.
-- The beta channel uses Electron's built-in Squirrel.Mac updater with a fixed HTTPS JSON feed. Only a signed app ZIP is eligible. No renderer-supplied address or shell command is accepted.
+- The single release channel uses Electron's built-in Squirrel.Mac updater with a fixed HTTPS JSON feed. Only a signed app ZIP is eligible. No renderer-supplied address or shell command is accepted.
 - A background check stays quiet when offline or current. A manual check reports the result. Concurrent checks share a single download. A downloaded update offers a restart or installation on normal quit.
 - Restart goes through the existing document, workspace and recovery flush. Cancellation or a failed save leaves the editor open. A second attempt is possible.
 - Exercise the actual native menu and a version transition with two Developer ID signed test bundles, an isolated application ID, disposable documents and a loopback feed. Confirm version, signature, retained text and no second update. Check the compact and regular editor layouts.
-- Prepare release tooling for the existing GitHub downloads and Cloudflare Pages site. Publishing the first updater-enabled build is a separate release. Installed 0.4.4 still needs one manual upgrade.
+- Prepare release tooling for the existing GitHub downloads and Cloudflare Pages site. Version 0.4.5 is the first updater-enabled build. Older versions need one manual upgrade.
 
 ## App behavior
 

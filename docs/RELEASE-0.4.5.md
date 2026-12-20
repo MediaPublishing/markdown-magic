@@ -1,6 +1,8 @@
-# Markdown Magic 0.4.5 · Release candidate
+# Markdown Magic 0.4.5 Beta
 
 ## Deutsch
+
+Wenn du 0.4.4 oder älter verwendest, installiere 0.4.5 einmal per DMG. Aktiviere danach unter **Markdown Magic → Updates automatisch laden** die automatische Suche. Mit **Später** kannst du weiterschreiben. Das Update wird beim Beenden installiert. Über **Nach Updates suchen…** kannst du jederzeit selbst prüfen.
 
 Mit **⌘F** kannst du jetzt nach ganzen Wörtern suchen und Groß- und Kleinschreibung berücksichtigen. Suchst du zum Beispiel nach „rot“, bleiben „rotbraun“ und „Rot“ mit beiden Filtern unverändert. Mit **⌘G** springst du vor, mit **⇧⌘G** zurück. Im Feld „Ersetzen durch“ ersetzt die Eingabetaste einen Treffer. **Esc** bringt dich zurück zum Text.
 
@@ -10,6 +12,8 @@ Mit **⌘F** kannst du jetzt nach ganzen Wörtern suchen und Groß- und Kleinsch
 - Wenn sich die Originaldatei beim Bewegen in einer anderen App ändert, behält Markdown Magic sie am bisherigen Ort. Über „Duplizieren“ kannst du deine eigenen Änderungen getrennt sichern.
 
 ## English
+
+If you use 0.4.4 or earlier, install 0.4.5 once from the DMG. Enable **Markdown Magic → Automatically Download Updates** for future releases. Choose **Later** to keep writing and install when you quit. For a one-time check, choose **Check for Updates…**.
 
 Use **⌘F** to match whole words, letter case or both. With both options enabled, replacing “red” leaves “redwood” and “Red” untouched. Press **⌘G** for the next match and **⇧⌘G** for the previous one. Return in the replacement field replaces one match. **Esc** returns focus to the document.
 

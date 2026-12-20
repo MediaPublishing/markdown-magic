@@ -10,7 +10,7 @@ const copy = {
     "heroLead": "Schreibe und formatiere Artikel, Notizen und Dokumente direkt im Text. Überarbeite mit Kommentaren und Fassungen. Gib deine Arbeit als Markdown oder PDF weiter.",
     "download": "Für Mac herunterladen",
     "seeEditor": "Editor ansehen",
-    "compatibility": "v0.4.4 Beta · Apple Silicon · macOS 13+",
+    "compatibility": "v0.4.5 Beta · Apple Silicon · macOS 13+",
     "heroCaption": "Dein Text im Mittelpunkt. Formatierung und Dokumente direkt erreichbar.",
     "flowWrite": "Schreiben & formatieren",
     "flowReview": "Kommentieren & überarbeiten",
@@ -18,7 +18,7 @@ const copy = {
     "editorKicker": "Am Text arbeiten",
     "editorTitle": "Die Formatierung sehen.\nDirekt darin schreiben.",
     "editorText": "Setze Überschriften, formatiere Listen und ergänze Links oder Bilder im visuellen Editor. So siehst du beim Schreiben, wie dein Dokument aufgebaut ist.",
-    "editorPoint1": "Suchen, Ersetzen und Gliederung für längere Texte.",
+    "editorPoint1": "Mit ⌘F ganze Wörter finden und gezielt ersetzen.",
     "editorPoint2": "Quelltextansicht pro Dokument, wenn du Markdown direkt bearbeiten möchtest.",
     "editorPoint3": "Seitenvorschau, Dokumentzoom und vertraute Mac-Kürzel.",
     "editorCaption": "Von der einzelnen Notiz bis zum längeren Artikel.",
@@ -37,7 +37,7 @@ const copy = {
     "versionsText": "Gib wichtigen Arbeitsständen einen Namen. Vergleiche eine Fassung mit dem aktuellen Text, öffne sie als Kopie oder stelle sie wieder her. Automatische Sicherungen bleiben daneben erhalten.",
     "versionsNote": "Benannte Fassungen bleiben zusätzlich zu den letzten 50 automatischen Sicherungen gespeichert.",
     "versionsCaption": "Arbeitsstände festhalten, bevor du etwas Größeres veränderst.",
-    "filesKicker": "Neu in 0.4.4",
+    "filesKicker": "Vorschau und Export",
     "filesTitle": "Vom Quelltext zum fertigen PDF",
     "filesText": "Du hast einen Artikel mit Fußnoten geschrieben? Öffne die Vorschau, prüfe Tabellen und Verweise und exportiere den Artikel als PDF. Deine Markdown-Datei bleibt dabei unverändert.",
     "localTitle": "Lokal arbeiten",
@@ -55,7 +55,7 @@ const copy = {
     "faq3": "Was passiert mit Kommentaren, wenn ich eine Datei teile?",
     "faq3Text": "Notizen, Gespräche und Fassungen liegen im lokalen App-Datenordner. Die Markdown-Datei enthält nur deinen Text. Beim Weitergeben einer Datei oder Erstellen einer Dokumentkopie werden Gespräche nicht automatisch mitgegeben.",
     "faq4": "Auf welchen Macs läuft die Beta?",
-    "faq4Text": "Markdown Magic 0.4.4 ist für Apple Silicon und macOS 13 oder neuer verfügbar. Die Beta ist mit Apple Developer ID signiert und von Apple notarisiert. Updates installierst du derzeit manuell.",
+    "faq4Text": "Markdown Magic 0.4.5 läuft auf Macs mit Apple Silicon ab macOS 13. Die App ist mit Apple Developer ID signiert und von Apple notarisiert.",
     "downloadKicker": "Markdown Magic für Mac",
     "downloadTitle": "Dein nächster Text\nkann hier anfangen.",
     "releaseNotes": "Versionshinweise",
@@ -76,7 +76,9 @@ const copy = {
     "ogDescription": "Schreibe und formatiere direkt im Text. Überarbeite mit Kommentaren und Fassungen. Gib deine Arbeit als Markdown oder PDF weiter.",
     "previewBack": "Mit Esc springst du zurück zur markierten Stelle im Quelltext.",
     "previewAlt": "Vorschau eines Ausflugsplans mit Zeitplan und einer Fußnote zur letzten Fähre",
-    "previewCaption": "Die Fußnote zur Rückfahrt steht direkt unter dem Zeitplan."
+    "previewCaption": "Die Fußnote zur Rückfahrt steht direkt unter dem Zeitplan.",
+    "updatesQuestion": "Wie bekomme ich Updates?",
+    "updatesAnswer": "Wenn du noch 0.4.4 oder älter nutzt, installiere 0.4.5 einmal per Download. Aktiviere dann im Menü „Markdown Magic“ die Option „Updates automatisch laden“. Du kannst weiterschreiben und das Update beim Beenden installieren lassen. Für eine einzelne Prüfung wählst du „Nach Updates suchen…“."
   },
   "en": {
     "skip": "Skip to content",
@@ -89,7 +91,7 @@ const copy = {
     "heroLead": "Write and format articles, notes and documents directly in the text. Revise with comments and saved versions. Share your work as Markdown or PDF.",
     "download": "Download for Mac",
     "seeEditor": "See the editor",
-    "compatibility": "v0.4.4 Beta · Apple Silicon · macOS 13+",
+    "compatibility": "v0.4.5 Beta · Apple Silicon · macOS 13+",
     "heroCaption": "Your writing takes centre stage. Formatting and documents stay within reach.",
     "flowWrite": "Write & format",
     "flowReview": "Comment & revise",
@@ -97,7 +99,7 @@ const copy = {
     "editorKicker": "Work on your writing",
     "editorTitle": "See the formatting.\nWrite directly in it.",
     "editorText": "Add headings, format lists, and insert links or images in the visual editor. See how your document takes shape as you write.",
-    "editorPoint1": "Find, replace and outline tools for longer writing.",
+    "editorPoint1": "Use ⌘F to find and replace whole words.",
     "editorPoint2": "Switch each document to source view when you want to edit Markdown directly.",
     "editorPoint3": "Page preview, document zoom and familiar Mac shortcuts.",
     "editorCaption": "For a quick note or a longer article.",
@@ -116,7 +118,7 @@ const copy = {
     "versionsText": "Give important drafts a name. Compare a saved version with your current text, open it as a copy or restore it. Automatic backups remain alongside your milestones.",
     "versionsNote": "Named versions are retained in addition to the latest 50 automatic backups.",
     "versionsCaption": "Capture a milestone before making a bigger change.",
-    "filesKicker": "New in 0.4.4",
+    "filesKicker": "Preview and export",
     "filesTitle": "From Markdown source to a finished PDF",
     "filesText": "Writing an article with footnotes? Open the preview to check tables and references, then export a formatted PDF. Your Markdown file stays untouched.",
     "localTitle": "Work locally",
@@ -134,7 +136,7 @@ const copy = {
     "faq3": "What happens to comments when I share a file?",
     "faq3Text": "Notes, conversations and versions live in local app data. The Markdown file contains only your writing. Conversations are not automatically included when sharing a file or creating a document copy.",
     "faq4": "Which Macs can run the beta?",
-    "faq4Text": "Markdown Magic 0.4.4 supports Apple silicon and macOS 13 or later. The beta is signed with Apple Developer ID and notarized by Apple. Updates are currently installed manually.",
+    "faq4Text": "Markdown Magic 0.4.5 runs on Apple silicon Macs with macOS 13 or later. The app is signed with Apple Developer ID and notarized by Apple.",
     "downloadKicker": "Markdown Magic for Mac",
     "downloadTitle": "Your next piece of writing\ncan start here.",
     "releaseNotes": "Release notes",
@@ -155,7 +157,9 @@ const copy = {
     "ogDescription": "Write and format directly in your text. Revise with comments and versions. Share your work as Markdown or PDF.",
     "previewBack": "Press Esc to return to your selection in the source.",
     "previewAlt": "A day trip in preview with a timetable and a footnote about the last ferry",
-    "previewCaption": "The note about the return ferry appears just below the timetable."
+    "previewCaption": "The note about the return ferry appears just below the timetable.",
+    "updatesQuestion": "How do I get updates?",
+    "updatesAnswer": "If you use 0.4.4 or earlier, download and install 0.4.5 once. Then choose Automatically Download Updates in the Markdown Magic menu. Keep writing and the update will install when you quit. To check once, choose Check for Updates… in the same menu."
   }
 };
 
