@@ -93,3 +93,14 @@ Apple accepted submission `e9f86127-9b21-4ded-b2ad-3ff4650884a8`. The stapled ar
 | Markdown-Magic-0.4.5-arm64.zip | `484830ac6b01a87821489a79fc79c0a75e9aa0e2179487e7cea719b002b87bf7` |
 
 See [signed updates](UPDATES.md) for the single release channel. Keep [0.4.4](https://github.com/MediaPublishing/markdown-magic/releases/tag/v0.4.4) for manual recovery.
+
+## 0.4.6 distribution checks, 2026-12-20
+
+Apple accepted submission 89b2ac20-c105-4306-a75a-7730f5691522. The signed arm64 app and DMG passed stapling, strict signature checks and Gatekeeper. The app mounted from the DMG also passed Gatekeeper. Both [published downloads](https://github.com/MediaPublishing/markdown-magic/releases/tag/v0.4.6) matched the signed originals byte for byte. The app extracted from the public ZIP passed ticket, signature and Gatekeeper checks.
+
+| Asset | SHA-256 |
+| --- | --- |
+| Markdown-Magic-0.4.6-arm64.dmg | c4d6c6a914ed78b2fe97c2c7ca53b6c220c1b06759e55a1a637bbbc4606e72f8 |
+| Markdown-Magic-0.4.6-arm64.zip | 0bddaf6e38cbf9d48211c6ca75dab10040d7eb2dce58e3ea46bf54ebeff83ec6 |
+
+Keep [0.4.5](https://github.com/MediaPublishing/markdown-magic/releases/tag/v0.4.5) for manual recovery. Restoring the previous feed cannot undo an update already downloaded by the app.
