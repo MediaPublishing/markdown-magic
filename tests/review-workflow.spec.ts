@@ -263,3 +263,38 @@ test('scoped suggestions preserve independent edits and reject edited targets', 
     await expect(f.page.locator('.ProseMirror:visible')).toContainText('Unabhängiger Absatz.');
   } finally { await f.app.close(); }
 });
+
+test('formatting controls and heading choices remain reachable beside the assistant', async () => {
+  const { app, page } = await setup();
+  try {
+    const slot = page.getByTestId('editor-toolbar-slot');
+    await expect(slot.locator('.top-bar-item')).toHaveCount(14);
+    await page.getByTestId('assistant-toggle').click();
+    await expect(page.locator('.assistant-panel')).toBeVisible();
+    for (const width of [860, 900, 1100, 1101, 1360]) {
+      await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setSize(w, 560), width);
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+      if (width === 1101) {
+        await page.locator('#app').evaluate(root => root.style.setProperty('--sidebar-width', '520px'));
+      }
+      await expect.poll(() => slot.evaluate(element => {
+        const bar = element.getBoundingClientRect();
+        const buttons = [...element.querySelectorAll('button')];
+        return bar.height < 60 && buttons.every(button => {
+          const r = button.getBoundingClientRect();
+          return r.left >= bar.left && r.right <= bar.right &&
+            button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        });
+      }), { message: 'One visible row at ' + width }).toBe(true);
+      await slot.locator('.top-bar-heading-button').click();
+      const choices = slot.locator('.top-bar-heading-option');
+      await expect(choices).toHaveCount(7);
+      await choices.last().click({ trial: true });
+      await choices.nth(2).click();
+      await expect(slot.locator('.top-bar-heading-dropdown')).toHaveCount(0);
+      await page.screenshot({ path: 'receipts/formatting-' + width + '.png' });
+    }
+    await slot.locator('.top-bar-item').last().click();
+    await expect(page.locator('.ProseMirror:visible hr')).toHaveCount(1);
+  } finally { await app.close(); }
+});

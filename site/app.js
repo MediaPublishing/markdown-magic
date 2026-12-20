@@ -10,7 +10,7 @@ const copy = {
     "heroLead": "Schreibe und formatiere Artikel, Notizen und Dokumente direkt im Text. Überarbeite mit Kommentaren und Fassungen. Gib deine Arbeit als Markdown oder PDF weiter.",
     "download": "Für Mac herunterladen",
     "seeEditor": "Editor ansehen",
-    "compatibility": "v0.4.5 Beta · Apple Silicon · macOS 13+",
+    "compatibility": "v0.4.6 Beta · Apple Silicon · macOS 13+",
     "heroCaption": "Dein Text im Mittelpunkt. Formatierung und Dokumente direkt erreichbar.",
     "flowWrite": "Schreiben & formatieren",
     "flowReview": "Kommentieren & überarbeiten",
@@ -55,7 +55,7 @@ const copy = {
     "faq3": "Was passiert mit Kommentaren, wenn ich eine Datei teile?",
     "faq3Text": "Notizen, Gespräche und Fassungen liegen im lokalen App-Datenordner. Die Markdown-Datei enthält nur deinen Text. Beim Weitergeben einer Datei oder Erstellen einer Dokumentkopie werden Gespräche nicht automatisch mitgegeben.",
     "faq4": "Auf welchen Macs läuft die Beta?",
-    "faq4Text": "Markdown Magic 0.4.5 läuft auf Macs mit Apple Silicon ab macOS 13. Die App ist mit Apple Developer ID signiert und von Apple notarisiert.",
+    "faq4Text": "Markdown Magic 0.4.6 läuft auf Macs mit Apple Silicon ab macOS 13. Die App ist mit Apple Developer ID signiert und von Apple notarisiert.",
     "downloadKicker": "Markdown Magic für Mac",
     "downloadTitle": "Dein nächster Text\nkann hier anfangen.",
     "releaseNotes": "Versionshinweise",
@@ -78,7 +78,7 @@ const copy = {
     "previewAlt": "Vorschau eines Ausflugsplans mit Zeitplan und einer Fußnote zur letzten Fähre",
     "previewCaption": "Die Fußnote zur Rückfahrt steht direkt unter dem Zeitplan.",
     "updatesQuestion": "Wie bekomme ich Updates?",
-    "updatesAnswer": "Wenn du noch 0.4.4 oder älter nutzt, installiere 0.4.5 einmal per Download. Aktiviere dann im Menü „Markdown Magic“ die Option „Updates automatisch laden“. Du kannst weiterschreiben und das Update beim Beenden installieren lassen. Für eine einzelne Prüfung wählst du „Nach Updates suchen…“."
+    "updatesAnswer": "Wenn du noch 0.4.4 oder älter nutzt, installiere 0.4.6 einmal per Download. Aktiviere dann im Menü „Markdown Magic“ die Option „Updates automatisch laden“. Du kannst weiterschreiben und das Update beim Beenden installieren lassen. Für eine einzelne Prüfung wählst du „Nach Updates suchen…“."
   },
   "en": {
     "skip": "Skip to content",
@@ -91,7 +91,7 @@ const copy = {
     "heroLead": "Write and format articles, notes and documents directly in the text. Revise with comments and saved versions. Share your work as Markdown or PDF.",
     "download": "Download for Mac",
     "seeEditor": "See the editor",
-    "compatibility": "v0.4.5 Beta · Apple Silicon · macOS 13+",
+    "compatibility": "v0.4.6 Beta · Apple Silicon · macOS 13+",
     "heroCaption": "Your writing takes centre stage. Formatting and documents stay within reach.",
     "flowWrite": "Write & format",
     "flowReview": "Comment & revise",
@@ -136,7 +136,7 @@ const copy = {
     "faq3": "What happens to comments when I share a file?",
     "faq3Text": "Notes, conversations and versions live in local app data. The Markdown file contains only your writing. Conversations are not automatically included when sharing a file or creating a document copy.",
     "faq4": "Which Macs can run the beta?",
-    "faq4Text": "Markdown Magic 0.4.5 runs on Apple silicon Macs with macOS 13 or later. The app is signed with Apple Developer ID and notarized by Apple.",
+    "faq4Text": "Markdown Magic 0.4.6 runs on Apple silicon Macs with macOS 13 or later. The app is signed with Apple Developer ID and notarized by Apple.",
     "downloadKicker": "Markdown Magic for Mac",
     "downloadTitle": "Your next piece of writing\ncan start here.",
     "releaseNotes": "Release notes",
@@ -159,7 +159,7 @@ const copy = {
     "previewAlt": "A day trip in preview with a timetable and a footnote about the last ferry",
     "previewCaption": "The note about the return ferry appears just below the timetable.",
     "updatesQuestion": "How do I get updates?",
-    "updatesAnswer": "If you use 0.4.4 or earlier, download and install 0.4.5 once. Then choose Automatically Download Updates in the Markdown Magic menu. Keep writing and the update will install when you quit. To check once, choose Check for Updates… in the same menu."
+    "updatesAnswer": "If you use 0.4.4 or earlier, download and install 0.4.6 once. Then choose Automatically Download Updates in the Markdown Magic menu. Keep writing and the update will install when you quit. To check once, choose Check for Updates… in the same menu."
   }
 };
 
