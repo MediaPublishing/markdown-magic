@@ -1,0 +1,16 @@
+{
+  "currentRelease": "0.4.5",
+  "releases": [
+    {
+      "version": "0.4.5",
+      "updateTo": {
+        "version": "0.4.5",
+        "name": "0.4.5",
+        "pub_date": "2026-12-20T04:03:21.433Z",
+        "url": "https://github.com/MediaPublishing/markdown-magic/releases/download/v0.4.5/Markdown-Magic-0.4.5-arm64.zip",
+        "sha256": "484830ac6b01a87821489a79fc79c0a75e9aa0e2179487e7cea719b002b87bf7",
+        "size": 120942672
+      }
+    }
+  ]
+}

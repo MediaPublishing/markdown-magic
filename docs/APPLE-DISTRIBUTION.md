@@ -82,3 +82,14 @@ References: [Apple Developer ID certificates](https://developer.apple.com/help/a
 The 0.4.3 submission above is historical. The Apple silicon 0.4.4 build uses the committed dependency lock and a separate signed DMG submission. Developer ID signing with hardened runtime and timestamp passed. Apple accepted submission `938bdcfa-8567-4978-b9d8-0fe1505683da`. Both the app and disk image passed stapler validation and strict code signature checks. Gatekeeper identified both as Notarized Developer ID, including the app mounted from the final disk image.
 
 Final DMG SHA-256 after stapling is `2e4ac1fa0e271ab3bb70b63440c896d2d3bdf9614f6e5e960ecedd64f85f86c5`. See [0.4.4 notes](RELEASE-0.4.4.md) for the manual update path. Keep [0.4.3](https://github.com/MediaPublishing/markdown-magic/releases/tag/v0.4.3) available for rollback.
+
+## 0.4.5 distribution checks, 2026-12-19
+
+Apple accepted submission `e9f86127-9b21-4ded-b2ad-3ff4650884a8`. The stapled arm64 app and DMG passed strict signature verification, ticket validation and Gatekeeper. The app on the mounted DMG also passed Gatekeeper. The update ZIP was made from the stapled app.
+
+| [Published asset](https://github.com/MediaPublishing/markdown-magic/releases/tag/v0.4.5) | SHA-256 |
+| --- | --- |
+| Markdown-Magic-0.4.5-arm64.dmg | `fc98375f3ea4142a84b5103254bf26a516786c9c9bc9dcb883cc459cf03c9134` |
+| Markdown-Magic-0.4.5-arm64.zip | `484830ac6b01a87821489a79fc79c0a75e9aa0e2179487e7cea719b002b87bf7` |
+
+See [signed updates](UPDATES.md) for the single release channel. Keep [0.4.4](https://github.com/MediaPublishing/markdown-magic/releases/tag/v0.4.4) for manual recovery.
