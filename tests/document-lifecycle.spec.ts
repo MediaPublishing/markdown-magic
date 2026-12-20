@@ -665,3 +665,35 @@ test('find filters stay scoped to the active document and preserve source offset
     expect(await fs.readFile(path.join(f.documents, 'Other.txt'), 'utf8')).toBe('rot');
   } finally { await f.app.close(); }
 });
+
+test('Mac update menu offers opt-in and saves the last keystroke before a requested restart', async () => {
+  test.skip(process.platform !== 'darwin', 'macOS native application menu');
+  const f = await fixture();
+  try {
+    const menuState = await f.app.evaluate(({ Menu, autoUpdater, dialog, app }) => {
+      const menu = Menu.getApplicationMenu()!;
+      const application = menu.items[0]!.submenu!;
+      const help = menu.items.at(-1)!.submenu!;
+      const check = /Nach Updates suchen|Check for Updates/;
+      const option = application.items.find(item => /Updates automatisch laden|Automatically Download Updates/.test(item.label));
+      // Simulate only the native download event and the restart boundary. The
+      // application still uses its actual menu, renderer and document queue.
+      dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
+      autoUpdater.quitAndInstall = () => { app.quit(); };
+      const result = {
+        application: application.items.some(i => check.test(i.label)),
+        help: help.items.some(i => check.test(i.label)),
+        optedIn: option?.checked,
+      };
+      return result;
+    });
+    expect(menuState).toEqual({ application: true, help: true, optedIn: false });
+    await append(f.page, ' BEFORE-RESTART');
+    const closed = f.app.waitForEvent('close');
+    await f.app.evaluate(({ autoUpdater }) => {
+      setTimeout(() => autoUpdater.emit('update-downloaded', {}, '', '1.0.1', new Date(), ''), 0);
+    });
+    await closed;
+    expect(await fs.readFile(path.join(f.documents, 'Alpha.md'), 'utf8')).toContain('BEFORE-RESTART');
+  } finally { await f.app.close().catch(() => {}); }
+});

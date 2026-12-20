@@ -90,7 +90,7 @@ export type HistoryEntry = {
 
 export type RecoverySnapshot = { documentId: string; path: string; content: string; baseMtimeMs: number | null; revision: number; updatedAt: number };
 export type SaveDocumentRequest = { tabId: string; sourcePath: string; content: string; suggestedName?: string; operation: 'save' | 'move' | 'duplicate' };
-export type MenuAction = 'new-document' | 'save-as' | 'find' | 'find-next' | 'find-previous' | 'print' | 'export-pdf' | 'rename-document' | 'move-document' | 'duplicate-document' | 'settings' | 'check-updates' | 'open-folder' | 'open-file' | 'save' | 'editor-view' | 'page-view' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'close-active-tab' | 'close-active-group' | 'restore-closed-tab' | 'command-palette' | 'emoji-panel' | 'shortcuts';
+export type MenuAction = 'new-document' | 'save-as' | 'find' | 'find-next' | 'find-previous' | 'print' | 'export-pdf' | 'rename-document' | 'move-document' | 'duplicate-document' | 'settings' | 'open-folder' | 'open-file' | 'save' | 'editor-view' | 'page-view' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'close-active-tab' | 'close-active-group' | 'restore-closed-tab' | 'command-palette' | 'emoji-panel' | 'shortcuts';
 
 export type MarkdownMagicBridge = {
   rendererReady(): Promise<OperationResult>;

@@ -51,7 +51,7 @@ Bei Markdown mit Fußnoten findest du im Quelltext oben die **Vorschau**. Dort s
 2. `Markdown Magic.app` nach `Programme` ziehen.
 3. Markdown Magic aus „Programme“ öffnen und den ersten Start bestätigen.
 
-**Apple Silicon, macOS 13+.** Die Beta ist mit Apple Developer ID signiert und von Apple notarisiert. Updates sind über das App-Menü und die [Release-Seite](https://github.com/MediaPublishing/markdown-magic/releases) erreichbar; sie werden manuell installiert.
+**Apple Silicon, macOS 13+.** Die Beta ist mit Apple Developer ID signiert und von Apple notarisiert. Version 0.4.4 erhältst du als manuellen Download über die [Release-Seite](https://github.com/MediaPublishing/markdown-magic/releases). Für die erste Version mit automatischen Updates ist noch einmal eine manuelle Installation nötig. [Update-Kanal und Testablauf](docs/UPDATES.md)
 
 Vorhandene Sitzungen werden mit einer Sicherung der alten Sitzungsdatei übernommen. Dokumentdateien werden nicht umsortiert. Entwürfe, Wiederherstellung und Historie liegen lokal im App-Datenordner. Ein vollständiges Systembackup bleibt sinnvoll: Die Wiederherstellung kann letzte Eingaben, die bei Stromausfall noch nicht auf die Festplatte geschrieben wurden, nicht garantieren.
 
@@ -117,7 +117,7 @@ If a Markdown file opens in source mode and offers **Preview**, click it to read
 
 [Download the DMG](https://github.com/MediaPublishing/markdown-magic/releases/download/v0.4.4/Markdown-Magic-0.4.4-arm64.dmg), then drag the app into Applications. Open Markdown Magic from Applications and confirm the first launch.
 
-**Apple Silicon, macOS 13+.** This beta is signed with Apple Developer ID and notarized by Apple. Updates are available through the app menu and [releases](https://github.com/MediaPublishing/markdown-magic/releases) and are installed manually. Existing sessions are migrated with a backup; document files stay where they are. Recovery protects local writes but cannot guarantee final keystrokes not yet written to disk during a power failure.
+**Apple Silicon, macOS 13+.** This beta is signed with Apple Developer ID and notarized by Apple. Install 0.4.4 manually from [releases](https://github.com/MediaPublishing/markdown-magic/releases). The first build with automatic updates also needs one manual installation. See [Update channel and verification](docs/UPDATES.md). Existing sessions are migrated with a backup; document files stay where they are. Recovery protects local writes but cannot guarantee final keystrokes not yet written to disk during a power failure.
 
 Writing needs no account or internet connection. No telemetry or proprietary format. Choose Claude, ChatGPT or local tools in the assistant. Claude runs your installed official Claude Code application; ChatGPT uses Codex. Sign-in and credentials stay with the official program, and subscription limits apply. Only Send shares text and conversation. Changes appear as a preview with Apply and Undo. Offline document help uses rules, not a language model.
 

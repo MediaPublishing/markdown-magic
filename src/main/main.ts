@@ -1,10 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron';
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron';
 import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { buildFileTree, isEditablePath, isPathInside, listMarkdownFiles, TEXT_EXTENSIONS, DocumentEncodingError, readDocumentText, FileConflictError, writeFileAtomically } from './files';
+import { macUpdates } from './mac-updates';
 import { nativeText, setNativeLanguage } from './native-language';
 import { HistoryStore } from './history-store';
 import { WorkspaceStore } from './workspace-store';
@@ -121,9 +122,23 @@ function sendMenuAction(action: string): void {
   mainWindow.show(); mainWindow.focus();
 }
 
+let updates: ReturnType<typeof macUpdates>;
+
+function appMenu(): Electron.MenuItemConstructorOptions {
+  return {
+    role: 'appMenu', submenu: [
+      { role: 'about' }, updates.checkItem(), updates.automaticItem(),
+      { type: 'separator' }, { label: nativeText('Einstellungen…', 'Settings…'), accelerator: 'Cmd+,', click: () => sendMenuAction('settings') },
+      { type: 'separator' }, { role: 'services' }, { type: 'separator' },
+      { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' },
+      { type: 'separator' }, { role: 'quit' },
+    ],
+  };
+}
+
 function buildMenu(): void {
   const menu = Menu.buildFromTemplate([
-    ...(isMac ? [{ role: 'appMenu' as const }] : []),
+    ...(isMac ? [appMenu()] : []),
     {
       label: nativeText('Datei', 'File'),
       submenu: [
@@ -184,7 +199,7 @@ function buildMenu(): void {
       { label: nativeText('Suchen…', 'Find…'), accelerator: 'CmdOrCtrl+F', click: () => sendMenuAction('find') },
       { label: nativeText('Weitersuchen', 'Find Next'), accelerator: 'CmdOrCtrl+G', click: () => sendMenuAction('find-next') },
       { label: nativeText('Rückwärts suchen', 'Find Previous'), accelerator: 'CmdOrCtrl+Shift+G', click: () => sendMenuAction('find-previous') },
-      { label: nativeText('Einstellungen…', 'Settings…'), accelerator: 'CmdOrCtrl+,', click: () => sendMenuAction('settings') },
+      ...(isMac ? [] : [{ label: nativeText('Einstellungen…', 'Settings…'), accelerator: 'CmdOrCtrl+,', click: () => sendMenuAction('settings') }]),
     ] },
     {
       label: nativeText('Ansicht', 'View'),
@@ -221,9 +236,7 @@ function buildMenu(): void {
     {
       label: nativeText('Hilfe', 'Help'),
       submenu: [
-        {
-          label: nativeText('Nach Updates suchen…', 'Check for Updates…'), click: () => sendMenuAction('check-updates'),
-        },
+        updates.checkItem(),
         {
           label: nativeText('Tastaturkurzbefehle…', 'Keyboard Shortcuts…'),
           click: () => sendMenuAction('shortcuts'),
@@ -265,12 +278,25 @@ function registerIpc(): void {
   ipcMain.on('documents:close-ready', (event) => { if (event.sender === mainWindow?.webContents) closeReady = true; });
   ipcMain.on('documents:close-response', async (event, id: unknown, result: unknown) => {
     if (event.sender !== mainWindow?.webContents || typeof id !== 'string' || id !== pendingClose) return;
-    pendingClose = null;
-    if (!result || typeof result !== 'object' || (result as OperationResult).ok !== true) { quitting = false; return; }
+    if (!result || typeof result !== 'object' || (result as OperationResult).ok !== true) {
+      pendingClose = null;
+      quitting = false;
+      updates.cancelRestart();
+      return;
+    }
     try {
       await documentQueue.flush(); await getStore().flush(); await recoveryStore?.flush();
-      closeApproved = true; mainWindow?.close(); if (quitting) app.quit();
-    } catch (error) { quitting = false; if (mainWindow) void dialog.showMessageBox(mainWindow, { type: 'error', message: 'Das Dokument konnte nicht gesichert werden.', detail: error instanceof Error ? error.message : String(error) }); }
+      closeApproved = true;
+      if (updates.installAfterSave()) return;
+      mainWindow?.close(); if (quitting) app.quit();
+    } catch (error) {
+      quitting = false;
+      updates.cancelRestart();
+      if (mainWindow) void dialog.showMessageBox(mainWindow, {
+        type: 'error', message: nativeText('Das Dokument konnte nicht gesichert werden.', 'Could not save the document.'),
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    } finally { pendingClose = null; }
   });
   handleTrusted('workspace:load', async () => {
     const store = getStore();
@@ -840,6 +866,28 @@ app.whenReady().then(async () => {
   let language: 'de' | 'en' = app.getLocale().startsWith('de') ? 'de' : 'en';
   try { const settings = JSON.parse(await fs.readFile(path.join(app.getPath('userData'), 'app-language.json'), 'utf8')); if (settings.language === 'de' || settings.language === 'en') language = settings.language; } catch {}
   setNativeLanguage(language);
+  const preference = path.join(app.getPath('userData'), 'automatic-updates.json');
+  updates = macUpdates({
+    updater: autoUpdater,
+    supported: isMac && process.arch === 'arm64' && app.isPackaged && !isDev && !process.mas,
+    version: app.getVersion(),
+    message: async (options) => (await (mainWindow ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options))).response,
+    savePreference: (enabled) => writeFileAtomically(preference, JSON.stringify(enabled)),
+    refreshMenu: buildMenu,
+    requestClose: () => {
+      if (!mainWindow) updates.installAfterSave();
+      else if (closeReady && !pendingClose && !quitting) mainWindow.close();
+      else updates.cancelRestart();
+    },
+    restartFailed: () => {
+      closeApproved = false;
+      quitting = false;
+      if (!mainWindow) createWindow();
+    },
+    openReleases: () => openExternalUrl('https://github.com/MediaPublishing/markdown-magic/releases'),
+  });
+  const preferenceValue = await fs.readFile(preference, 'utf8').catch(() => '');
+  updates.start(preferenceValue === 'true');
   registerIpc();
   buildMenu();
   createWindow();

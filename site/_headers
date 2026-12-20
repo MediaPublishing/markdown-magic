@@ -16,3 +16,6 @@
 
 /styles.css
   Cache-Control: public, max-age=0, must-revalidate
+
+/updates/mac-arm64/releases.json
+  Cache-Control: no-store
